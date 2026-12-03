@@ -55,7 +55,7 @@ PENDIENTES = [
     ),
     ("a_iptables (rol 2)", lambda: generador_reglas.a_iptables([])),
     ("a_acl_cisco (rol 2)", lambda: generador_reglas.a_acl_cisco([])),
-    ("Pipeline.traducir (rol 6)", lambda: pipeline.Pipeline().traducir("bloquea ssh")),
+    # Pipeline.traducir (rol 6): implementado; ver tests/test_pipeline.py.
 ]
 
 
