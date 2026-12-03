@@ -1,3 +1,230 @@
-% Arquitectura y diagramas UML. Autor: rol 6 (aportan 1, 3 y 4). Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
+% Arquitectura y diagramas UML. Autor: rol 6 (aportan 1, 3 y 4). Mantenga la etiqueta \label.
+\providecommand{\dq}{\textquotedbl}% comillas rectas dentro de \codigo (babel spanish activa ")
+% Fuentes de los diagramas: ../diseno/*.puml (PlantUML). Regenerar: cd diseno && plantuml -tpng *.puml
 \subsection{Arquitectura y diagramas UML}\label{sec:diseno-uml}
-\pendiente{Rol 6: diagrama de componentes, diagrama de clases (contratos C1–C8), diagrama de secuencia de \codigo{Pipeline.traducir}, diagrama de actividades del entrenamiento; pseudocódigo del CYK (rol 1), de Viterbi (rol 4) y del corrector (rol 3). ≈ 6 págs.}
+
+OrdenRed es una tubería (\emph{pipeline}) de siete etapas. Cada etapa es una técnica del capítulo~24 de
+\aima\ \cite{aima}, salvo la última, que traduce el significado a la sintaxis de iptables o de Cisco. Las
+etapas no se llaman entre sí: un solo componente, \codigo{Pipeline}, las encadena y junta lo que produce
+cada una en un objeto \codigo{Resultado} (contrato C7). La CLI, la interfaz gráfica y el ejecutor de
+experimentos \emph{solo} conocen \codigo{Pipeline.traducir(texto) -> Resultado}. Gracias a eso, los siete
+integrantes pudieron programar en paralelo contra los contratos C1--C8 sin esperar a los demás.
+
+Los diagramas siguen UML y se escribieron en PlantUML; las fuentes están en \codigo{diseno/} junto a los
+PNG. Todos se hicieron a partir del código y no al revés: los nombres de clases, métodos y archivos son los
+del repositorio.
+
+\subsubsection{Casos de uso}
+
+La figura~\ref{fig:uml-casos} muestra los dos actores. El \emph{administrador de red} traduce una orden
+o un archivo de órdenes y, como extensiones de la traducción, revisa las correcciones, la probabilidad de
+cada intención, los $k$ árboles más probables y las formas lógicas, y copia las reglas. Revisar las
+advertencias se incluye siempre: el sistema nunca entrega una regla sin decir si la orden era ambigua o
+si el clasificador y el árbol discrepan. El \emph{integrante del grupo} entrena los modelos y corre los
+escenarios E1--E5, que reutilizan el mismo caso de uso «traducir».
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=0.85\linewidth]{../diseno/casos_de_uso.png}
+  \caption{Diagrama de casos de uso.}\label{fig:uml-casos}
+\end{figure}
+
+\subsubsection{Componentes}
+
+La figura~\ref{fig:uml-componentes} muestra los componentes y el orden de las etapas (números 1 a 7 en
+las flechas). Hay tres tipos de archivos: la gramática y la tabla de objetos de red
+(\codigo{src/ordenred/gramatica/}), los modelos entrenados (\codigo{modelos/}, que escribe
+\codigo{entrenamiento.py} con la orden \codigo{cli entrenar}) y el corpus (\codigo{datos/*.jsonl}).
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=0.92\linewidth]{../diseno/componentes.png}
+  \caption{Diagrama de componentes del \emph{pipeline}. Las flechas continuas numeradas son las etapas de
+  \codigo{traducir}; las discontinuas, dependencias de uso o de archivos.}\label{fig:uml-componentes}
+\end{figure}
+
+Tres decisiones de diseño explican la forma del diagrama:
+\begin{itemize}
+\item \textbf{Carga perezosa.} Cada componente (tokenizador, corrector, clasificador, HMM, PCFG, CYK,
+  intérprete, generadores) se construye la primera vez que una etapa lo necesita y queda en caché. La
+  orden \codigo{traducir} no paga el costo de leer modelos que no usa: por ejemplo, el HMM solo se
+  carga si la orden tiene una palabra fuera del léxico.
+\item \textbf{Inyección de componentes.} \codigo{Pipeline(config, componentes=\{...\})} acepta cualquier
+  pieza ya construida. Las pruebas la usan para sustituir módulos aún no terminados y los experimentos
+  para comparar variantes (por ejemplo, otra PCFG) sin tocar \codigo{pipeline.py}.
+\item \textbf{Modo estricto.} Con \codigo{estricto = True} (por omisión) un error de una etapa se propaga:
+  es lo que necesita el ejecutor de experimentos para informar un escenario como «pendiente» en vez de
+  medir un resultado falso. La CLI y la GUI usan \codigo{estricto = False}: la etapa que falla se omite,
+  se anota en \codigo{advertencias} con el rol dueño del módulo y el resto sigue con lo que haya.
+\end{itemize}
+
+\subsubsection{Clases}
+
+La figura~\ref{fig:uml-clases} es el diagrama de clases de los contratos tal como quedaron en el código.
+Las estructuras de datos que viajan entre etapas son \codigo{Token} (C1), \codigo{Arbol} (C3),
+\codigo{FormaLogica} (C4) y \codigo{Resultado} (C7); todas son \emph{dataclasses} de Python. Los
+clasificadores comparten el protocolo \codigo{Clasificador} (C6), de modo que el pipeline usa Naive Bayes o
+regresión logística sin distinguirlos. La única relación de composición fuerte es la de \codigo{PCFG} con
+sus \codigo{ReglaPCFG}; el resto son asociaciones, porque cada modelo se carga desde archivo y se puede
+reemplazar.
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=\linewidth]{../diseno/clases.png}
+  \caption{Diagrama de clases (contratos C1--C7). Los estereotipos indican el contrato y el rol
+  dueño.}\label{fig:uml-clases}
+\end{figure}
+
+\subsubsection{Secuencia de una traducción}
+
+La figura~\ref{fig:uml-secuencia} sigue la orden «bloqea el ssh desde 10.0.0.0/8», con un error de
+digitación a propósito. Los valores de los mensajes son los de oro del corpus de prueba, el archivo
+\codigo{mini\_corpus.jsonl} de \codigo{tests/fixtures/}. Dos detalles del orden de las llamadas importan:
+\begin{enumerate}
+\item El clasificador y el CYK reciben los \emph{terminales} de los tokens (\codigo{\dq{}<CIDR>\dq{}} en lugar de
+  \codigo{\dq{}10.0.0.0/8\dq{}}), así que una IP nueva no es una palabra desconocida. El CYK recibe además los
+  tokens originales para que las hojas del árbol conserven la IP real, que es lo que necesita el intérprete.
+\item El pipeline decide qué posiciones están fuera del léxico de la PCFG (\codigo{PCFG.indice\_lexico}).
+  Solo esas se le piden al HMM, que etiqueta la oración completa con Viterbi y devuelve la etiqueta de esas
+  posiciones, restringida a los preterminales que en la gramática producen palabras
+  (\codigo{preterminales\_de\_palabra}). El CYK usa esa etiqueta como preterminal de la posición.
+\end{enumerate}
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=\linewidth]{../diseno/secuencia_traducir.png}
+  \caption{Diagrama de secuencia de \codigo{Pipeline.traducir}.}\label{fig:uml-secuencia}
+\end{figure}
+
+\subsubsection{Actividad: el flujo y sus advertencias}
+
+El diagrama de actividad de la figura~\ref{fig:uml-actividad} muestra dónde se detiene el flujo y qué
+advertencia se agrega en cada caso. La tabla~\ref{tab:advertencias} las resume. Cada etapa mide su tiempo
+en \codigo{tiempos\_ms}; la carga de modelos no se cuenta, para que E5 mida solo el algoritmo.
+
+\begin{figure}[htbp]\centering
+  \includegraphics[height=0.9\textheight]{../diseno/actividad_traducir.png}
+  \caption{Diagrama de actividad de \codigo{Pipeline.traducir} con sus advertencias.}\label{fig:uml-actividad}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\caption{Advertencias que puede traer \codigo{Resultado.advertencias}.}\label{tab:advertencias}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Advertencia & Cuándo aparece & ¿Hay reglas? \\
+\midrule
+orden ambigua & el CYK devuelve dos o más árboles; informa qué parte de la probabilidad de los $k$ árboles concentra el mejor & sí, del mejor árbol \\
+palabras fuera del léxico etiquetadas por el HMM & hay palabras que la gramática no conoce y el HMM les propuso una categoría & si el CYK encuentra árbol \\
+sin etiquetar (HMM desactivado) & hay palabras desconocidas y \codigo{usar\_hmm} es falso & no (el CYK no las cubre) \\
+el terminal \ldots\ no existe en la gramática & un token especial (p.\,ej. \codigo{<IFAZ>}) sin regla léxica & no \\
+sin análisis & la gramática no genera la orden & no \\
+intención y árbol no coinciden & la acción de las formas lógicas difiere de la intención del clasificador & sí, del árbol \\
+etapa omitida & modo no estricto y una etapa falló (módulo pendiente, modelo sin entrenar, archivo faltante) & según la etapa \\
+orden vacía & el texto no tiene tokens & no \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cuando la intención y el árbol discrepan, las reglas salen del árbol, porque la forma lógica se construye
+por composición sobre él y es la única que trae direcciones y puertos; la intención del clasificador queda
+como verificación independiente.
+
+\subsubsection{Actividad: entrenamiento}
+
+La figura~\ref{fig:uml-entrenar} muestra \codigo{cli entrenar}. Los cuatro modelos se entrenan de forma
+independiente con \codigo{datos/train.jsonl}: si uno falla, los demás se guardan igual y el comando
+informa el error. La PCFG se reestima por conteo sobre los árboles de oro (M6, \aima~§24.3.2) partiendo
+de \codigo{reglas.pcfg}. El corrector no se guarda, porque el contrato C6 no le da persistencia a
+\codigo{ModeloNGramas}: el pipeline lo entrena desde \codigo{train.jsonl} la primera vez que lo necesita.
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=0.75\linewidth]{../diseno/actividad_entrenar.png}
+  \caption{Diagrama de actividad del entrenamiento.}\label{fig:uml-entrenar}
+\end{figure}
+
+\subsection{Pseudocódigo de los algoritmos principales}\label{sec:pseudocodigo}
+
+Todas las probabilidades se manejan en logaritmo natural: los productos se vuelven sumas y una
+probabilidad 0 es $-\infty$.
+
+\paragraph{Pipeline (rol 6).} Resumen de \codigo{Pipeline.traducir} (\codigo{src/ordenred/pipeline.py}).
+\begin{lstlisting}
+funcion TRADUCIR(texto):
+    r <- Resultado(texto)
+    r.tokens <- TOKENIZAR(texto)                          # M1
+    si usar_corrector: r.tokens, r.correcciones <- CORREGIR(r.tokens)   # M2
+    t <- [tok.terminal para tok en r.tokens]
+    r.intencion, r.prob_intencion <- CLASIFICADOR.predecir(t)          # M3
+    U <- {i : t[i] no esta en el lexico de la PCFG}
+    si U no vacio y usar_hmm:
+        r.etiquetas_unk <- HMM.etiquetas_unk(t, U, preterminales_de_palabra)   # M4
+    r.arboles <- CYK.analizar(t, k, r.etiquetas_unk, r.tokens)       # M5/M6
+    si r.arboles vacio: advertir "sin analisis"; devolver r
+    si |r.arboles| >= 2: advertir "orden ambigua"
+    r.formas_logicas <- INTERPRETE.interpretar(r.arboles[0])        # M7
+    si acciones(r.formas_logicas) != {r.intencion}: advertir "no coinciden"
+    r.iptables <- A_IPTABLES(r.formas_logicas)                     # M8
+    r.acl <- A_ACL_CISCO(r.formas_logicas, numero_acl)
+    devolver r
+\end{lstlisting}
+
+\paragraph{CYK probabilístico con $k$ mejores (rol 1).} Resumen del método
+\codigo{ParserCYK.analizar} del archivo \codigo{cyk.py} (\aima~§24.3, fig.~24.5). Cada celda guarda, para cada no terminal, a lo
+sumo $k$ derivaciones ordenadas por log-probabilidad, con referencias a sus hijas para reconstruir el árbol.
+\begin{lstlisting}
+funcion CYK(t[0..n-1], k, etiquetas_unk):
+    para i en 0..n-1:                                   # tramos de longitud 1
+        si i en etiquetas_unk: T[i][i][etiquetas_unk[i]] <- {log P = 0}
+        si no: para cada regla A -> "t[i]": insertar en T[i][i][A] (log P de la regla)
+        CLAUSURA_UNARIA(T[i][i], k)
+    para longitud en 2..n:
+        para i en 0..n-longitud:
+            j <- i + longitud - 1
+            para corte en i..j-1:
+                para cada B en T[i][corte], C en T[corte+1][j], regla A -> B C:
+                    para cada eb en T[i][corte][B], ec en T[corte+1][j][C]:
+                        candidato A con lp = log P(A -> B C) + eb.lp + ec.lp
+            T[i][j][A] <- los k candidatos de mayor lp
+            CLAUSURA_UNARIA(T[i][j], k)
+    devolver RECONSTRUIR(e) para las k mejores e de T[0][n-1][S]
+
+funcion CLAUSURA_UNARIA(celda, k):        # A -> B dentro de la misma celda
+    pendientes <- todas las entradas (B, e) de la celda
+    mientras pendientes:
+        (B, e) <- sacar(pendientes)
+        para cada regla A -> B no aplicada a e:
+            si A -> B con lp = log P(A -> B) + e.lp entra entre las k mejores de A:
+                insertar y agregar (A, nueva) a pendientes
+\end{lstlisting}
+Complejidad: $O(n^3\,|G|\,k^2)$ en tiempo y $O(n^2\,|N|\,k)$ en memoria, donde $|G|$ es el número de
+reglas binarias y $|N|$ el de no terminales.
+
+\paragraph{Viterbi para el HMM (rol 4).} Resumen de \codigo{HMM.\_decodificar}
+(\codigo{src/ordenred/hmm.py}; \aima~§24.1.6). $\pi$ son las probabilidades iniciales, $A$ las de
+transición, $B$ las de emisión y \codigo{fin} la de terminar después de cada etiqueta.
+\begin{lstlisting}
+funcion VITERBI(w[0..n-1], restricciones):
+    mascara[p][j] <- -inf si la etiqueta j no esta permitida en la posicion p; si no, 0
+    para j en etiquetas: d[0][j] <- log pi[j] + log B[j](w[0]) + mascara[0][j]
+    para p en 1..n-1:
+        para j en etiquetas:
+            i* <- argmax_i ( d[p-1][i] + log A[i][j] )
+            d[p][j]  <- d[p-1][i*] + log A[i*][j] + log B[j](w[p]) + mascara[p][j]
+            psi[p][j] <- i*
+    final[j] <- d[n-1][j] + log fin[j]
+    e[n-1] <- argmax_j final[j]
+    para p desde n-1 hasta 1: e[p-1] <- psi[p][e[p]]
+    devolver e, max_j final[j]
+\end{lstlisting}
+Complejidad: $O(n\,T^2)$ con $T$ etiquetas. Una palabra no vista se emite por su firma
+(\codigo{<UNK-DIG>}, \codigo{<UNK-sufijo>} o \codigo{<UNK>}).
+
+\paragraph{Corrector de canal ruidoso (rol 3).} \pendiente{Rol 3: reemplazar este pseudocódigo de diseño
+(tomado de DIVISION\_DE\_TRABAJO.md §3) por el de \codigo{corrector.py} cuando esté implementado.}
+\begin{lstlisting}
+funcion CORREGIR(tokens):
+    para cada token de tipo PALABRA que no esta en el vocabulario:
+        C <- {w en vocabulario : distancia_Damerau_Levenshtein(token, w) <= 2}
+        si C vacio: usar el modelo de caracteres para puntuar la palabra
+        si no:
+            w* <- argmax_{w en C} [ log P(w | contexto) + log P(token | w) ]
+                 # P(w | contexto): n-gramas de palabras; P(token | w): por tipo de edicion
+            reemplazar token por w*; anotar (token, w*, log P)
+    los tokens IP, CIDR, NUM, RANGO e IFAZ nunca se corrigen
+\end{lstlisting}

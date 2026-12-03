@@ -1,3 +1,4 @@
 # Versiones exactas (literal d de los entregables). El resto es la stdlib de Python 3.13.
 numpy==2.5.4        # estructuras de datos: arreglos para CYK, Viterbi y regresión logística
 matplotlib==3.11.2   # solo figuras de experimentos
+# GUI: tkinter, de la stdlib (en Debian/Ubuntu: sudo apt install python3-tk). Verificado con Python 3.13.5.

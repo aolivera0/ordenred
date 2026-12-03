@@ -1,3 +1,53 @@
-% Organización y versiones. Autor: rol 6. Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
+% Organización y versiones. Autor: rol 6. Mantenga la etiqueta \label.
+\providecommand{\dq}{\textquotedbl}% comillas rectas dentro de \codigo (babel spanish activa ")
 \subsection{Organización y versiones}\label{sec:codigo-desc}
-\pendiente{Rol 6: estructura del repositorio (tabla del README), versiones exactas (Python 3.13, NumPy 2.5.4, matplotlib 3.11.2), regla de uso de NumPy (solo arreglos y aritmética), referencia al \codigo{.zip} y al \emph{commit} etiquetado \codigo{experimentos-v1}, cómo correr las pruebas. ≈ 1 pág.}
+
+El código fuente completo va en el archivo \codigo{OrdenRed\_entrega.zip} que acompaña este informe
+(lo genera \codigo{python3 informe/empaquetar.py}) y corresponde a la versión etiquetada
+\codigo{experimentos-v1} del repositorio (\pendiente{hash del \emph{commit}}). La tabla~\ref{tab:estructura}
+resume la organización; cada archivo indica en su cabecera el rol dueño y las secciones de \aima\ que implementa.
+
+\begin{table}[htbp]\centering\small
+\caption{Estructura del repositorio.}\label{tab:estructura}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X l@{}}
+\toprule
+Ruta & Contenido & Rol \\
+\midrule
+\codigo{src/ordenred/tokenizador.py} & M1: \codigo{Token}, \codigo{tokenizar} & 5 \\
+\codigo{src/ordenred/ngramas.py}, \codigo{corrector.py} & M2: n-gramas, suavizado, canal ruidoso & 3 \\
+\codigo{src/ordenred/clasificadores.py}, \codigo{hmm.py} & M3 y M4: Naive Bayes, regresión logística, HMM y Viterbi & 4 \\
+\codigo{src/ordenred/arbol.py}, \codigo{pcfg.py}, \codigo{cyk.py} & M5 y M6: árbol, PCFG y CYK & 1 \\
+\codigo{src/ordenred/semantica.py}, \codigo{objetos.py}, \codigo{generador\_reglas.py} & M7 y M8: forma lógica, iptables y ACL & 2 \\
+\codigo{src/ordenred/pipeline.py}, \codigo{entrenamiento.py} & integración (C7) y entrenamiento & 6 \\
+\codigo{src/ordenred/cli.py}, \codigo{gui.py}, \codigo{presentacion.py} & interfaces de línea de comandos y gráfica & 6 \\
+\codigo{src/ordenred/corpus.py} & lectura y validación del corpus (C5) & 5 \\
+\codigo{src/ordenred/gramatica/} & \codigo{reglas.pcfg} (rol 1) y \codigo{objetos.json} (rol 2) & 1, 2 \\
+\codigo{datos/} & generador del corpus, ruido y \codigo{*.jsonl} & 5 \\
+\codigo{experimentos/} & ejecutor de E1--E5, resultados y figuras & 7 \\
+\codigo{tests/} & pruebas \codigo{unittest} de cada módulo y \emph{fixtures} & todos \\
+\codigo{diseno/} & diagramas UML (PlantUML y PNG) & 6 \\
+\codigo{informe/} & este documento en \LaTeX\ y la guía de sustentación & 7 \\
+\codigo{modelos/} & modelos entrenados (se generan con \codigo{cli entrenar}; no se versionan) & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Versiones.} Python~3.13 (biblioteca estándar), NumPy~2.5.4 \cite{numpy} y matplotlib~3.11.2
+\cite{matplotlib}, fijadas en \codigo{requirements.txt}. La interfaz gráfica usa tkinter, que es parte de la
+biblioteca estándar; en Linux viene en el paquete del sistema \codigo{python3-tk}. Las pruebas se
+corrieron con Python~3.13.5 tanto con las versiones exactas de \codigo{requirements.txt} como con NumPy~2.5.5;
+el \codigo{Dockerfile} usa la imagen \codigo{python:3.13.18-slim}.
+
+\paragraph{Regla de uso de NumPy.} De NumPy solo se usan arreglos y operaciones aritméticas
+(\codigo{np.zeros}, indexación, \codigo{np.log}, \codigo{np.exp}, \codigo{argmax}, sumas y productos):
+las tablas de Viterbi, los pesos de la regresión logística y sus gradientes. Por regla del grupo, ningún
+algoritmo del capítulo se delega a una biblioteca: tokenización, n-gramas y suavizado, canal ruidoso, Naive Bayes, regresión
+logística, HMM, Viterbi, PCFG, CYK y semántica están escritos desde cero, con un \emph{docstring} que cita
+la sección de \aima. matplotlib solo dibuja las figuras de la sección~\ref{sec:escenarios}.
+
+\paragraph{Pruebas.} Desde la raíz del proyecto, \codigo{python3 -m unittest} corre todas las pruebas
+(con Docker: \codigo{docker compose run --rm ordenred}). Las pruebas de la GUI se saltan si no hay
+pantalla; en un servidor Linux se corren con \codigo{xvfb-run python3 -m unittest}. Al 3 de diciembre
+de 2026 hay 208 pruebas, todas en verde, y una saltada: la de integración de punta a punta, que se activa
+sola cuando existen la gramática, el corpus y los modelos entrenados. \pendiente{actualizar el número de
+pruebas en el congelamiento.}

@@ -1,3 +1,220 @@
-% Manual de usuario. Autor: rol 6 (capturas: rol 7). Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
+% Manual de usuario. Autor: rol 6 (capturas: rol 7). Mantenga la etiqueta \label.
+\providecommand{\dq}{\textquotedbl}% comillas rectas dentro de \codigo (babel spanish activa ")
+% Las salidas de ejemplo se copiaron tal cual de la ejecución; las marcadas con \pendiente se rehacen con
+% la gramática y los módulos finales.
 \subsection{Manual de usuario}\label{sec:manual-usuario}
-\pendiente{Rol 6: instalación (con y sin Docker), uso de la CLI (\codigo{traducir}, \codigo{entrenar}, opciones), uso de la GUI con capturas, interpretación de la salida (reglas, árbol, advertencias), ejemplos de órdenes y mensajes de error frecuentes. ≈ 4 págs.}
+
+OrdenRed recibe una orden de administración de \emph{firewall} escrita en español («bloquea el ssh desde
+10.0.0.0/8») y devuelve la regla equivalente de iptables y la de una ACL extendida de Cisco IOS. Además
+muestra cómo entendió la orden: las palabras que corrigió, la intención más probable, el árbol sintáctico y
+las interpretaciones alternativas cuando la orden es ambigua. Se usa desde la línea de comandos o desde una
+ventana gráfica.
+
+\subsubsection{Instalación}
+
+\paragraph{Requisitos.} Python~3.13 y \codigo{pip}. Para la interfaz gráfica, tkinter: en Windows y macOS
+viene con el instalador de \codigo{python.org}; en Debian o Ubuntu se instala con
+\codigo{sudo apt install python3-tk}.
+
+\paragraph{Pasos (Linux, macOS o Windows).} Descomprima \codigo{OrdenRed\_entrega.zip}, abra una terminal
+en la carpeta \codigo{OrdenRed} y ejecute:
+\begin{lstlisting}
+python3 -m venv .venv
+source .venv/bin/activate          # Windows (PowerShell): .venv\Scripts\Activate.ps1
+pip install -r requirements.txt    # NumPy 2.5.4 y matplotlib 3.11.2
+python3 -m unittest                # comprobación: debe terminar en OK
+\end{lstlisting}
+En Windows el ejecutable suele llamarse \codigo{python} o \codigo{py} en lugar de \codigo{python3}. Todos
+los comandos siguientes se corren desde la carpeta del proyecto y necesitan que Python encuentre el paquete:
+en Linux y macOS anteponga \codigo{PYTHONPATH=src}; en PowerShell ejecute antes
+\codigo{\$env:PYTHONPATH = \dq{}src\dq{}}.
+
+\paragraph{Con Docker.} Si prefiere no instalar nada, \codigo{docker compose build} construye la imagen y
+\codigo{docker compose run --rm ordenred} corre las pruebas; cualquier otro comando se agrega al final, por
+ejemplo \codigo{docker compose run --rm ordenred python -m ordenred.cli traducir \dq{}bloquea ssh\dq{}}. La interfaz
+gráfica no está disponible dentro del contenedor.
+
+\paragraph{Entrenar los modelos.} La primera vez, y cada vez que cambie el corpus o la gramática:
+\begin{lstlisting}
+PYTHONPATH=src python3 -m ordenred.cli entrenar
+\end{lstlisting}
+El comando lee \codigo{datos/train.jsonl} y escribe en \codigo{modelos/} el clasificador Naive Bayes
+(\codigo{nb.json}), la regresión logística (\codigo{rl.json}), el HMM (\codigo{hmm.json}) y la gramática
+con las probabilidades aprendidas (\codigo{pcfg.pcfg}). Opciones: \codigo{--corpus}, \codigo{--gramatica},
+\codigo{--modelos} (rutas) y \codigo{--suavizado-pcfg} ($\alpha$ aditivo de la gramática aprendida, 1 por
+omisión). Con el corpus de prueba del repositorio la salida es (rutas acortadas):
+\begin{lstlisting}
+Corpus: 5 órdenes de tests/fixtures/mini_corpus.jsonl
+  nb: guardado en modelos/nb.json
+  rl: guardado en modelos/rl.json
+  hmm: guardado en modelos/hmm.json
+  pcfg: guardado en modelos/pcfg.pcfg
+Modelos guardados: 4 de 4.
+\end{lstlisting}
+\pendiente{rehacer con \codigo{datos/train.jsonl} (rol 5) y el tokenizador real; la salida anterior se
+obtuvo con el corpus y la gramática de prueba y un tokenizador provisional.}
+
+\subsubsection{Línea de comandos}
+
+\paragraph{Traducir una orden.}
+\begin{lstlisting}
+PYTHONPATH=src python3 -m ordenred.cli traducir "bloquea el ssh desde 10.0.0.0/8" --arbol
+\end{lstlisting}
+Las opciones están en la tabla~\ref{tab:opciones-cli}. La salida tiene, en este orden: los tokens (los que
+no son palabras llevan su tipo, como \codigo{<CIDR>}); las correcciones ortográficas, con la palabra
+original y la corregida; la intención y la probabilidad de las tres más probables; las etiquetas que el
+HMM les dio a las palabras desconocidas; el número de árboles y la probabilidad del mejor; con
+\codigo{--arbol}, cada árbol en ASCII; la forma lógica; las reglas; y las advertencias. Ejemplo real
+(se abrevia el segundo árbol):
+
+\begin{lstlisting}
+Orden: bloquea el ssh desde 10.0.0.0/8
+Tokens: bloquea  el  ssh  desde  10.0.0.0/8<CIDR>
+Intención: BLOQUEAR  (P: BLOQUEAR 0.956, PERMITIR 0.044)
+Árboles: 2; mejor log P = -7.6250 (P = 0.0004881)
+
+Árbol 1 de 2  log P = -7.6250  P = 0.0004881
+  S
+  `-- SV
+      |-- SV
+      |   |-- VACC: bloquea
+      |   `-- SN
+      |       |-- DET: el
+      |       `-- NUC
+      |           `-- SERV: ssh
+      `-- SP
+          |-- PORIG: desde
+          `-- SN
+              `-- DIR: 10.0.0.0/8
+
+Árbol 2 de 2  log P = -9.5709  P = 6.973e-05
+  ... (el «desde 10.0.0.0/8» se adjunta al SN de «el ssh»)
+
+Forma lógica:
+  {"accion": "BLOQUEAR", "protocolo": "tcp", "origen": "10.0.0.0/8",
+   "puerto_destino": [22, 22], "cadena": "INPUT"}
+iptables:
+  iptables -A INPUT -s 10.0.0.0/8 -p tcp --dport 22 -j DROP
+ACL Cisco:
+  access-list 101 deny tcp 10.0.0.0 0.255.255.255 any eq 22
+Advertencias:
+  - orden ambigua: la gramática le da al menos 2 árboles; se usa el más
+    probable, que concentra el 87.5 % de la probabilidad de los 2 mostrados
+\end{lstlisting}
+\pendiente{rehacer este ejemplo con la gramática, el tokenizador, el corrector y la semántica finales. Se
+obtuvo con la mini gramática de prueba, la PCFG aprendida de sus cinco órdenes, el Naive Bayes real entrenado
+con ellas y, para los módulos aún no integrados (tokenizador, intérprete y generador de reglas), los dobles de
+prueba de \codigo{tests/dobles.py}; por eso la forma lógica se muestra como diccionario.}
+
+En este ejemplo el árbol 1 aplica «desde 10.0.0.0/8» a la acción (bloquear \emph{lo que venga} desde esa red)
+y el árbol 2 al sintagma «el ssh». La gramática prefiere el primero, con el 87,5\,\% de la probabilidad de
+los dos.
+
+\begin{table}[htbp]\centering\small
+\caption{Opciones de \codigo{traducir} (las mismas, salvo las tres últimas, sirven para \codigo{lote}).}\label{tab:opciones-cli}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Opción & Efecto \\
+\midrule
+\codigo{--formato iptables|acl|ambos} & qué reglas imprimir (por omisión, ambas) \\
+\codigo{--k N} & cuántos árboles alternativos buscar (por omisión 3) \\
+\codigo{--sin-corrector} & no corrige la ortografía \\
+\codigo{--clasificador nb|rl} & Naive Bayes (por omisión) o regresión logística \\
+\codigo{--sin-hmm} & no etiqueta las palabras desconocidas (quedan sin análisis) \\
+\codigo{--numero-acl N} & número de la ACL extendida, 100--199 o 2000--2699 (por omisión 101) \\
+\codigo{--modelos RUTA} & carpeta de los modelos entrenados (por omisión \codigo{modelos}) \\
+\codigo{--arbol} & dibuja los $k$ árboles en ASCII \\
+\codigo{--tiempos} & muestra los milisegundos de cada etapa \\
+\codigo{--json} & imprime el resultado completo en JSON, para otros programas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Traducir un archivo.} \codigo{lote} lee un archivo de texto UTF-8 con una orden por línea; ignora
+las líneas vacías y las que empiezan por \codigo{\#}. Ejemplo real, con la misma configuración de prueba:
+\begin{lstlisting}
+$ PYTHONPATH=src python3 -m ordenred.cli lote ordenes.txt --formato iptables
+[1] bloquea ssh
+    iptables -A INPUT -p tcp --dport 22 -j DROP
+[2] permite http desde 172.16.0.0/16
+    iptables -A INPUT -s 172.16.0.0/16 -p tcp --dport 80 -j ACCEPT
+[3] desde bloquea
+    (sin reglas: sin análisis: la gramática no genera esta orden, así que no
+     se pueden construir reglas)
+
+2 de 3 órdenes con reglas.
+\end{lstlisting}
+
+\paragraph{Códigos de salida.} 0 si se generaron reglas (en \codigo{lote}, para todas las órdenes; en
+\codigo{entrenar}, todos los modelos); 1 si no; 2 si las opciones son inválidas. Sirven para usar OrdenRed
+desde un \emph{script}.
+
+\subsubsection{Interfaz gráfica}
+
+Se abre con \codigo{PYTHONPATH=src python3 -m ordenred.gui}. La figura~\ref{fig:gui} muestra la ventana:
+\begin{enumerate}
+\item Arriba, el campo de la orden y el botón \emph{Traducir} (o la tecla Enter). Debajo, las opciones:
+  número de árboles $k$, clasificador, corrector y HMM.
+\item \emph{Orden analizada}: los tokens; las palabras corregidas salen en negrita, subrayadas y con la
+  palabra original entre paréntesis.
+\item \emph{P(intención | orden)}: una barra por intención, de la más a la menos probable; la elegida va en
+  gris oscuro.
+\item \emph{Formas lógicas}, \emph{iptables} y \emph{ACL}: cada bloque tiene un botón \emph{Copiar} que
+  deja su contenido en el portapapeles.
+\item \emph{Advertencias}: todo lo que conviene revisar antes de aplicar la regla (tabla~\ref{tab:advertencias}).
+\item A la derecha, una pestaña por árbol, de mayor a menor probabilidad, con la probabilidad en el título.
+  Cada nodo muestra la probabilidad de su subárbol; las palabras están en la última fila.
+\item En la barra inferior, el tiempo de cada etapa.
+\end{enumerate}
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=\linewidth]{gui_principal.png}
+  \caption{Ventana principal con la orden «permite el trafico hacia 192.168.1.10 por el puerto 80».
+  \pendiente{nueva captura con los módulos finales; esta se tomó con la configuración de prueba descrita
+  arriba.}}\label{fig:gui}
+\end{figure}
+
+La figura~\ref{fig:gui-unk} muestra una orden con una palabra que la gramática no conoce, «telnet». El HMM
+la etiqueta como servicio (\codigo{SERV}) y el analizador la acepta con probabilidad 1 en ese nodo, porque
+la etiqueta viene del HMM y no de una regla. La pestaña abierta es la del segundo árbol.
+
+\begin{figure}[htbp]\centering
+  \includegraphics[width=\linewidth]{gui_unk.png}
+  \caption{Palabra fuera del léxico etiquetada por el HMM; segundo árbol. En esta captura el intérprete de
+  prueba no conoce la orden y por eso la etapa semántica aparece omitida en las advertencias.
+  \pendiente{nueva captura con los módulos finales.}}\label{fig:gui-unk}
+\end{figure}
+
+\subsubsection{Cómo escribir las órdenes}
+
+La orden empieza con la acción: \emph{bloquea}, \emph{permite}, \emph{rechaza}, \emph{limita},
+\emph{redirige}, \emph{elimina} o \emph{lista}, o un sinónimo. Después vienen, en cualquier orden, el
+servicio o protocolo (\emph{ssh}, \emph{http}, \emph{tcp}\ldots), el origen (\emph{desde} una IP, una red
+CIDR o un nombre como \emph{la red de invitados}), el destino (\emph{hacia} o \emph{a}) y el puerto
+(\emph{por el puerto 22}). Las IP y las redes se escriben en notación decimal con puntos (10.0.0.5,
+10.0.0.0/8). Las tildes y las mayúsculas no importan. \pendiente{lista final de verbos, servicios y redes con
+nombre según \codigo{reglas.pcfg} y \codigo{objetos.json} (roles 1 y 2).}
+
+\subsubsection{Errores frecuentes}
+
+\begin{table}[htbp]\centering\small
+\caption{Mensajes frecuentes y qué hacer.}\label{tab:errores}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+Mensaje & Causa y solución \\
+\midrule
+\codigo{ModuleNotFoundError: No module named 'ordenred'} & Falta \codigo{PYTHONPATH=src} o no se está en la carpeta del proyecto. \\
+\codigo{ModuleNotFoundError: No module named 'tkinter'} & Falta tkinter: \codigo{sudo apt install python3-tk} (Linux) o reinstale Python marcando «tcl/tk». \\
+\codigo{no existe modelos/nb.json; entrene con ...} & Los modelos no se han entrenado: corra \codigo{cli entrenar}. \\
+\codigo{no existe datos/train.jsonl} & Falta el corpus; se genera con \codigo{datos/generador\_corpus.py} (rol 5). \\
+\codigo{sin análisis: la gramática no genera esta orden} & La orden usa una construcción que la gramática no cubre. Reformúlela empezando por la acción y con las preposiciones \emph{desde}, \emph{hacia}, \emph{por}. \\
+\codigo{orden ambigua} & No es un error: revise las otras pestañas (o \codigo{--arbol}) y confirme que la lectura elegida es la que quería. \\
+\codigo{intención y árbol no coinciden} & El clasificador y el análisis entendieron acciones distintas. Revise la regla antes de aplicarla; si la orden tiene dos verbos, sepárela. \\
+\codigo{etapa «...» omitida: ... (rol N)} & Un módulo no está disponible o falló; el mensaje dice cuál. El resto del resultado es válido pero incompleto. \\
+\codigo{invalid choice} (código 2) & Opción mal escrita; vea \codigo{python3 -m ordenred.cli traducir --help}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+OrdenRed no aplica las reglas: solo las escribe. Antes de cargarlas en un equipo, revíselas, en especial
+si hubo advertencias.

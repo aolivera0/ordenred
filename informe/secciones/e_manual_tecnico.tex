@@ -1,6 +1,178 @@
-% Manual técnico. Autor: rol 6; cada dueño escribe su módulo. Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
+% Manual técnico. Autor: rol 6; cada dueño escribe la subsección de su módulo. Mantenga la etiqueta \label.
+\providecommand{\dq}{\textquotedbl}% comillas rectas dentro de \codigo (babel spanish activa ")
 \subsection{Manual técnico}\label{sec:manual-tecnico}
-\pendiente{Rol 6: visión general y contratos C1–C8. Luego una subsección por módulo (≈ 1 pág. cada una, la escribe su dueño): tokenizador (5), n-gramas y corrector (3), clasificadores y HMM (4), árbol, PCFG y CYK (1), semántica, objetos y generador de reglas (2), \emph{pipeline}, CLI y GUI (6), experimentos (7). Cada una: responsabilidad, API pública, formato de archivos, cómo extenderla, pruebas.}
+
+Este manual es para quien quiera mantener o ampliar OrdenRed. Supone que ya leyó el diseño
+(sección~\ref{sec:diseno}) y que sabe correr la aplicación (sección~\ref{sec:manual-usuario}).
+
+\subsubsection{Visión general}
+
+Todo el código está en el paquete \codigo{ordenred} (\codigo{src/ordenred/}). Hay tres puntos de entrada:
+\codigo{python -m ordenred.cli} (línea de comandos), \codigo{python -m ordenred.gui} (ventana) y
+\codigo{experimentos/runner.py} (escenarios E1--E5). Los tres crean un \codigo{Pipeline} y llaman a
+\codigo{traducir}; ninguno llama directamente a los módulos de las etapas. Por eso un módulo se puede
+reescribir por dentro sin tocar las interfaces, siempre que respete su contrato.
+
+\subsubsection{Contratos entre módulos}
+
+Los contratos se congelaron el 24 de noviembre en \codigo{DIVISION\_DE\_TRABAJO.md} §2; cambiarlos exige la
+aprobación del rol~1 y del dueño del módulo. La tabla~\ref{tab:contratos} los resume.
+
+\begin{table}[htbp]\centering\small
+\caption{Contratos entre módulos.}\label{tab:contratos}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X l@{}}
+\toprule
+& Archivo & Interfaz & Rol \\
+\midrule
+C1 & \codigo{tokenizador.py} & \codigo{Token(texto, forma, tipo)} con \codigo{terminal}; \codigo{tokenizar(texto) -> list[Token]} & 5 \\
+C2 & \codigo{gramatica/reglas.pcfg} & una regla por línea: \codigo{A -> B C [p]}, \codigo{A -> B [p]} o \codigo{A -> \dq{}w\dq{} [p]} & 1 \\
+C3 & \codigo{arbol.py} & \codigo{Arbol(etiqueta, hijos, token, logprob)}; \codigo{a\_corchetes}, \codigo{desde\_corchetes}, \codigo{hojas}, \codigo{reglas} & 1 \\
+C4 & \codigo{semantica.py} & \codigo{FormaLogica(accion, protocolo, origen, destino, puertos, cadena, \ldots)} & 2 \\
+C5 & \codigo{datos/*.jsonl} & un registro JSON por orden: orden, intención, tokens, etiquetas, árbol, formas lógicas y reglas de oro & 5 \\
+C6 & modelos & \codigo{ModeloNGramas}, \codigo{Corrector}, \codigo{Clasificador}, \codigo{HMM}, \codigo{PCFG}, \codigo{ParserCYK}, \codigo{TablaObjetos}, \codigo{Interprete}, \codigo{a\_iptables}, \codigo{a\_acl\_cisco} & 1--4 \\
+C7 & \codigo{pipeline.py} & \codigo{Resultado}; \codigo{Pipeline(config).traducir(texto) -> Resultado} & 6 \\
+C8 & repositorio & estructura de carpetas y dueño de cada archivo (tabla~\ref{tab:estructura}) & todos \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Dos acuerdos que no se ven en las firmas: (1) los clasificadores, el HMM y el CYK reciben los
+\emph{terminales} (\codigo{\dq{}<CIDR>\dq{}}, \codigo{\dq{}<NUM>\dq{}}), no lo que escribió el usuario; (2) el CYK recibe
+también los tokens, para que las hojas del árbol conserven la IP y el puerto reales.
+
+\subsubsection{Archivos de datos y modelos}
+
+\paragraph{Gramática (C2).} Texto UTF-8; \codigo{\#} inicia un comentario. Las reglas de cada no terminal
+deben sumar~1 (con tolerancia $10^{-3}$); \codigo{PCFG.desde\_archivo} lo verifica, junto con que todo
+símbolo sin comillas tenga reglas propias. Los terminales especiales se escriben \codigo{\dq{}<IP>\dq{}},
+\codigo{\dq{}<CIDR>\dq{}}, \codigo{\dq{}<NUM>\dq{}}, \codigo{\dq{}<RANGO>\dq{}} e \codigo{\dq{}<IFAZ>\dq{}}. Extracto de la gramática de prueba:
+\begin{lstlisting}
+SV      -> VACC SN          [0.6]
+SV      -> SV SP            [0.4]
+SN      -> SERV             [0.15]
+SERV    -> "ssh"            [0.5]
+DIR     -> "<CIDR>"         [0.5]
+\end{lstlisting}
+
+\paragraph{Objetos de red.} \codigo{gramatica/objetos.json} asocia servicios a protocolo y puerto, y
+nombres de red a una IP o CIDR:
+\begin{lstlisting}
+{"servicios": {"ssh": ["tcp", 22], "http": ["tcp", 80], "ping": ["icmp", null]},
+ "redes":     {"invitados": "192.168.50.0/24", "servidor web": "10.0.0.10"}}
+\end{lstlisting}
+\pendiente{rol 2: confirmar el formato final de \codigo{objetos.json}.}
+
+\paragraph{Modelos entrenados.} \codigo{modelos/nb.json}, \codigo{rl.json} y \codigo{hmm.json} son JSON con
+\codigo{\dq{}tipo\dq{}} y \codigo{\dq{}version\dq{}} (formato del rol~4); \codigo{modelos/pcfg.pcfg} es una gramática en el
+formato C2 con las probabilidades reestimadas. La carpeta no se versiona: se regenera con
+\codigo{cli entrenar}.
+
+\subsubsection{Pipeline, CLI y GUI (rol 6)}
+
+\paragraph{Responsabilidad.} \codigo{pipeline.py} encadena las etapas y arma el \codigo{Resultado};
+\codigo{entrenamiento.py} entrena y guarda los modelos; \codigo{presentacion.py} convierte un
+\codigo{Resultado} en texto o en datos para dibujar; \codigo{cli.py} y \codigo{gui.py} son las interfaces.
+
+\paragraph{API.} \codigo{Pipeline(config=None, componentes=None)}: \codigo{config} sobrescribe las
+claves de la tabla~\ref{tab:config} (una clave desconocida da \codigo{ValueError}); \codigo{componentes}
+inyecta piezas ya construidas con las claves \codigo{tokenizar}, \codigo{corrector}, \codigo{clasificador},
+\codigo{hmm}, \codigo{pcfg}, \codigo{parser}, \codigo{interprete}, \codigo{a\_iptables} y
+\codigo{a\_acl\_cisco}. \codigo{traducir(texto) -> Resultado} hace la traducción y \codigo{recargar()}
+olvida los componentes cargados, por ejemplo después de reentrenar. Las rutas relativas se toman desde la raíz
+del proyecto, no desde la carpeta en que se ejecuta el comando.
+
+\begin{table}[htbp]\centering\small
+\caption{Configuración del \emph{pipeline} (\codigo{CONFIG\_POR\_OMISION}).}\label{tab:config}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Clave & Por omisión & Uso \\
+\midrule
+\codigo{ruta\_gramatica} & \codigo{src/ordenred/gramatica/reglas.pcfg} & gramática inicial (C2) \\
+\codigo{ruta\_objetos} & \codigo{src/ordenred/gramatica/objetos.json} & servicios y redes del intérprete \\
+\codigo{dir\_modelos} & \codigo{modelos} & modelos entrenados \\
+\codigo{ruta\_train}, \codigo{ruta\_dev} & \codigo{datos/train.jsonl}, \codigo{dev.jsonl} & para construir el corrector \\
+\codigo{usar\_corrector} & \codigo{True} & etapa 2 \\
+\codigo{suavizado} & \codigo{\dq{}interpolacion\dq{}} & n-gramas del corrector: laplace, backoff o interpolacion \\
+\codigo{orden\_ngramas} & 3 & $n$ de los modelos del corrector \\
+\codigo{clasificador} & \codigo{\dq{}nb\dq{}} & \codigo{\dq{}nb\dq{}} o \codigo{\dq{}rl\dq{}} \\
+\codigo{usar\_hmm} & \codigo{True} & etapa 4 \\
+\codigo{usar\_pcfg\_aprendida} & \codigo{True} & usa \codigo{modelos/pcfg.pcfg} si existe \\
+\codigo{k} & 3 & árboles alternativos \\
+\codigo{numero\_acl} & 101 & número de la ACL extendida \\
+\codigo{estricto} & \codigo{True} & propagar errores (experimentos) o anotarlos (CLI, GUI) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Carga de los componentes.} El tokenizador y los generadores se importan de su módulo. La PCFG
+se lee de \codigo{modelos/pcfg.pcfg} si existe y \codigo{usar\_pcfg\_aprendida} es verdadero, y si no de
+\codigo{ruta\_gramatica}. El clasificador y el HMM se leen de \codigo{modelos/}. El intérprete se crea con la
+tabla de \codigo{ruta\_objetos}. El corrector lo arma \codigo{entrenamiento.construir\_corrector}: vocabulario
+con las palabras de \codigo{train} y del léxico de la gramática, un modelo de n-gramas sobre los terminales
+de cada orden y otro de caracteres sobre cada palabra, con los $\lambda$ ajustados en \codigo{dev} si el
+suavizado es por interpolación. \pendiente{rol 3: confirmar qué secuencias debe recibir el modelo de caracteres.}
+
+\paragraph{Presentación y GUI.} \codigo{presentacion.py} no importa tkinter: dibuja el árbol en ASCII
+(\codigo{arbol\_ascii}), calcula la disposición del árbol en capas para el Canvas (\codigo{disponer\_arbol}:
+cada palabra en una columna, cada nodo centrado sobre sus hijos), las barras de P(intención) y el resaltado
+de correcciones. \codigo{gui.py} solo pinta esos datos, así que la lógica se prueba sin pantalla.
+
+\paragraph{Pruebas.} Las pruebas del rol~6 están en la carpeta \codigo{tests/}, en los archivos
+\codigo{test\_pipeline.py}, \codigo{test\_cli.py}, \codigo{test\_presentacion.py} y \codigo{test\_gui.py}. Usan los módulos reales que ya existen con la mini gramática y el mini corpus, y
+dobles de prueba (\codigo{tests/dobles.py}) para los módulos que no estaban integrados al escribirlas. La
+clase \codigo{TestIntegracionReal} corre el pipeline sin dobles y se salta sola mientras falte la
+gramática, el corpus, un modelo o algún módulo. \codigo{tests/demo\_fixtures.py} ejecuta la CLI o la GUI con
+esa misma configuración de prueba.
+
+\subsubsection{Cómo extender el sistema}
+
+\paragraph{Agregar una palabra a una categoría existente} (por ejemplo, el verbo «deniega» como
+\codigo{VACC}): agregue la regla léxica \codigo{VACC -> \dq{}deniega\dq{} [p]} en \codigo{reglas.pcfg} y reparta la
+probabilidad para que las reglas de \codigo{VACC} sigan sumando~1. Las palabras van en minúsculas y sin
+tildes, que es la forma que produce el tokenizador. Si el corpus no la contiene, la PCFG aprendida la
+conserva solo con suavizado ($\alpha > 0$). \pendiente{rol 2: si la palabra cambia el significado (otra
+acción), su función semántica en \codigo{semantica.py}.}
+
+\paragraph{Agregar un servicio} (por ejemplo, \emph{smtp}): (1) en \codigo{objetos.json}, \codigo{\dq{}smtp\dq{}:
+[\dq{}tcp\dq{}, 25]}; (2) en \codigo{reglas.pcfg}, \codigo{SERV -> \dq{}smtp\dq{} [p]} y renormalizar \codigo{SERV}; (3)
+regenerar el corpus si se quiere que aparezca en los datos (rol~5); (4) \codigo{cli entrenar}. Una red con
+nombre se agrega igual, en \codigo{\dq{}redes\dq{}} y como regla léxica de su categoría. \pendiente{rol 2: cómo
+resuelve el intérprete los nombres de varias palabras («servidor web»).}
+
+\paragraph{Agregar una regla sintáctica} (una construcción nueva): solo se admiten reglas binarias, unarias
+y léxicas. Una regla con tres símbolos a la derecha se parte en dos binarias con un no terminal intermedio.
+Después: verificar que \codigo{PCFG.desde\_archivo} la lee sin errores, que el árbol esperado aparece con
+\codigo{cli traducir \dq{}...\dq{} --arbol} y, si la regla crea una categoría nueva, avisar al rol~2 (función
+semántica) y al rol~5 (generador del corpus).
+
+\paragraph{Reentrenar.} \codigo{cli entrenar} después de cambiar el corpus o la gramática. Si la GUI está
+abierta, ciérrela y vuelva a abrirla (o llame a \codigo{Pipeline.recargar()} en código). El corrector se
+reconstruye solo la próxima vez que se use.
+
+\paragraph{Agregar una etapa o probar una variante.} No hace falta editar \codigo{pipeline.py} para probar
+una variante de un módulo: basta inyectarla, por ejemplo
+\codigo{Pipeline(\{\dq{}k\dq{}: 5\}, componentes=\{"pcfg": mi\_pcfg\})}. Una etapa nueva sí va en
+\codigo{traducir}, entre las existentes, medida con \codigo{\_ejecutar} para que tenga su tiempo y su
+advertencia si falla.
+
+\subsubsection{Módulos de las etapas}
+
+\paragraph{Tokenizador (rol 5).} \pendiente{rol 5: responsabilidad, expresiones regulares, normalización,
+contracciones, casos borde, pruebas; generador del corpus y ruido.}
+
+\paragraph{N-gramas y corrector (rol 3).} \pendiente{rol 3: API de \codigo{ModeloNGramas} y \codigo{Corrector},
+suavizados, ajuste de $\lambda$, modelo de errores, pruebas.}
+
+\paragraph{Clasificadores y HMM (rol 4).} \pendiente{rol 4: \codigo{NaiveBayes}, \codigo{RegresionLogistica}
+y \codigo{HMM}: hiperparámetros, persistencia JSON, firmas de palabras desconocidas, \codigo{etiquetas\_unk},
+pruebas.}
+
+\paragraph{Árbol, PCFG y CYK (rol 1).} \pendiente{rol 1: formato C2, validación, estimación por conteo,
+CYK con $k$ mejores y clausura unaria, pruebas.}
+
+\paragraph{Semántica, objetos y reglas (rol 2).} \pendiente{rol 2: funciones semánticas por regla,
+coordinación, valores por omisión, \codigo{a\_iptables} y \codigo{a\_acl\_cisco} (máscara \emph{wildcard}),
+pruebas.}
 
 \subsubsection{Módulo de experimentos (rol 7)}
 El directorio \codigo{experimentos/} contiene el ejecutor de escenarios y su análisis estadístico.

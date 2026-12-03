@@ -1,6 +1,7 @@
 @startuml componentes
 !include estilo.iuml
 title OrdenRed · Diagrama de componentes del pipeline
+left to right direction
 
 package "Interfaces (rol 6 y rol 7)" {
   [CLI\ncli.py] as CLI

@@ -57,12 +57,43 @@ Entrega: [informe/ENTREGA.md](informe/ENTREGA.md). Sustentación: [informe/suste
 `tests/test_contratos.py` lista en `PENDIENTES` los métodos que aún son *stubs*. Al implementar uno,
 **quítelo de la lista**: la prueba falla si un método implementado sigue listado.
 
-## Uso (cuando esté implementado)
+## Uso
+
+Todos los comandos se corren desde esta carpeta (en PowerShell: `$env:PYTHONPATH = "src"` en lugar de `PYTHONPATH=src`).
 
 ```bash
+PYTHONPATH=src python3 -m ordenred.cli entrenar          # entrena NB, RL, HMM y la PCFG con datos/train.jsonl → modelos/
 PYTHONPATH=src python3 -m ordenred.cli traducir "bloquea el ssh desde 10.0.0.0/8" --formato ambos --arbol
-PYTHONPATH=src python3 -m ordenred.gui
+PYTHONPATH=src python3 -m ordenred.cli lote ordenes.txt --formato iptables
+PYTHONPATH=src python3 -m ordenred.gui                    # ventana tkinter
 ```
+
+Opciones de `traducir` y `lote`: `--formato iptables|acl|ambos`, `--k N`, `--sin-corrector`, `--clasificador nb|rl`,
+`--sin-hmm`, `--numero-acl N`, `--modelos RUTA`; solo `traducir`: `--arbol`, `--tiempos`, `--json`.
+Códigos de salida: 0 con reglas, 1 sin reglas, 2 opciones inválidas. Manual completo: informe, sección «Manuales».
+
+Mientras algún módulo de otro rol siga siendo *stub*, la CLI y la GUI no fallan: lo dicen en «Advertencias»
+(`etapa «tokenizar» omitida: tokenizar (rol 5) aún no implementado`). Para ver el flujo completo con lo que ya
+existe (PCFG, CYK, NB, RL y HMM reales, con la mini gramática) y dobles de prueba para los roles 2, 3 y 5:
+
+```bash
+PYTHONPATH=src python3 -m tests.demo_fixtures traducir "bloquea el ssh desde 10.0.0.0/8" --arbol
+PYTHONPATH=src python3 -m tests.demo_fixtures gui "permite el trafico hacia 192.168.1.10 por el puerto 80"
+```
+
+Desde código (lo que usan la CLI, la GUI y los experimentos, contrato C7):
+
+```python
+from ordenred.pipeline import Pipeline
+r = Pipeline({"k": 5, "estricto": False}).traducir("bloquea el ssh desde 10.0.0.0/8")
+r.iptables, r.acl, r.advertencias, r.tiempos_ms
+```
+
+`estricto=True` (por omisión) propaga los errores de las etapas, que es lo que espera `experimentos/runner.py`;
+`componentes={...}` permite inyectar cualquier pieza (ver el docstring de `pipeline.py`).
+
+Las pruebas de la GUI se saltan sin pantalla; en un servidor Linux: `xvfb-run python3 -m unittest`.
+Los diagramas UML están en `diseno/` (`cd diseno && plantuml -tpng *.puml` los regenera).
 
 ## Estructura
 
@@ -75,7 +106,8 @@ PYTHONPATH=src python3 -m ordenred.gui
 | `src/ordenred/arbol.py`, `pcfg.py`, `cyk.py` | M5/M6 · árbol, PCFG, CYK | Rol 1 |
 | `src/ordenred/semantica.py`, `objetos.py`, `generador_reglas.py` | M7/M8 · forma lógica, iptables, ACL | Rol 2 |
 | `src/ordenred/corpus.py` | Carga y validación del corpus (C5) | Rol 5 |
-| `src/ordenred/pipeline.py`, `cli.py`, `gui.py` | Integración e interfaz | Rol 6 |
+| `src/ordenred/pipeline.py`, `entrenamiento.py` | Integración (C7) y entrenamiento de los modelos | Rol 6 |
+| `src/ordenred/cli.py`, `gui.py`, `presentacion.py` | Interfaces (la lógica de presentación se prueba sin pantalla) | Rol 6 |
 | `src/ordenred/gramatica/` | `reglas.pcfg` (rol 1), `objetos.json` (rol 2) | Roles 1 y 2 |
 | `datos/` | Generador de corpus, ruido, `*.jsonl` | Rol 5 |
 | `tests/fixtures/` | Mini gramática, mini corpus y resultados esperados del CYK | Roles 1 y 5 |
