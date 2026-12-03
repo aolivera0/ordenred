@@ -131,13 +131,13 @@ class Pipeline:
     def _validar_config(self) -> None:
         c = self.config
         if not isinstance(c["k"], int) or c["k"] < 1:
-            raise ValueError(f"k debe ser un entero ≥ 1, no {c['k']!r}")
+            raise ValueError(f"k debe ser un entero >= 1, no {c['k']!r}")
         if c["clasificador"] not in ("nb", "rl"):
             raise ValueError(f"clasificador inválido: {c['clasificador']!r}; válidos: 'nb', 'rl'")
         if c["suavizado"] not in ("laplace", "backoff", "interpolacion"):
             raise ValueError(f"suavizado inválido: {c['suavizado']!r}")
         if not isinstance(c["orden_ngramas"], int) or c["orden_ngramas"] < 1:
-            raise ValueError("orden_ngramas debe ser un entero ≥ 1")
+            raise ValueError("orden_ngramas debe ser un entero >= 1")
         if not isinstance(c["numero_acl"], int) or not (100 <= c["numero_acl"] <= 199 or 2000 <= c["numero_acl"] <= 2699):
             raise ValueError("numero_acl debe ser de ACL extendida: 100–199 o 2000–2699")
 
@@ -382,7 +382,7 @@ class Pipeline:
             )
         except EtapaFallida:
             return
-        propuestas = ", ".join(f"«{r.tokens[i].texto}» → {r.etiquetas_unk[i]}" for i in palabras)
+        propuestas = ", ".join(f"«{r.tokens[i].texto}» -> {r.etiquetas_unk[i]}" for i in palabras)
         r.advertencias.append(f"palabras fuera del léxico etiquetadas por el HMM: {propuestas}")
 
     @staticmethod

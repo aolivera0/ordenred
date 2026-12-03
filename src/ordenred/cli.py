@@ -135,7 +135,7 @@ def main(
     args = construir_parser().parse_args(argv)
     if args.comando in ("traducir", "lote"):
         if args.k < 1:
-            print("error: --k debe ser ≥ 1", file=sys.stderr)
+            print("error: --k debe ser >= 1", file=sys.stderr)
             return 2
         try:
             Pipeline(config_desde_args(args))  # solo valida la configuración (no carga nada)
