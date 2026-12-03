@@ -31,7 +31,7 @@ Tiempo objetivo: el de la tabla de abajo. Si no cabe en ese tiempo, los números
 | 6 | Tabla CYK de 4 palabras | 1 | `01_cyk.md` | 12 min | ☐ |
 | 7 | Dos árboles de una orden ambigua: cuál gana | 1 | `01_ambiguedad.md` | 5 min | ☐ |
 | 8 | Árbol → forma lógica → iptables y ACL | 2 | `02_semantica.md` | 6 min | ☐ |
-| 9 | Diagrama de componentes y secuencia, de memoria | 6 | `06_diseno.md` | 5 min | ☐ |
+| 9 | Diagrama de componentes y secuencia, de memoria | 6 | `06_diseno.md` | 5 min | ✔ borrador |
 | 10 | Intervalos de confianza y explicar una figura | 7 | `07_resultados.md` | 3–6 min | ✔ borrador |
 
 Plazo: **sábado 5**. El rol 7 los une en un solo PDF imprimible.
