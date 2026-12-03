@@ -1,0 +1,53 @@
+@startuml componentes
+!include estilo.iuml
+title OrdenRed · Diagrama de componentes del pipeline
+
+package "Interfaces (rol 6 y rol 7)" {
+  [CLI\ncli.py] as CLI
+  [GUI tkinter\ngui.py] as GUI
+  [presentacion.py] as PRES
+  [Runner E1–E5\nexperimentos/runner.py] as RUN
+}
+
+component "Pipeline (C7)\npipeline.py" as PIPE
+interface "traducir(texto) -> Resultado" as ITRAD
+PIPE - ITRAD
+
+package "Etapas (contratos C1–C6)" {
+  [M1 Tokenizador\ntokenizador.py] as M1
+  [M2 Corrector\ncorrector.py + ngramas.py] as M2
+  [M3 Clasificador\nclasificadores.py] as M3
+  [M4 HMM + Viterbi\nhmm.py] as M4
+  [M5/M6 PCFG + CYK\npcfg.py, cyk.py, arbol.py] as M5
+  [M7 Intérprete\nsemantica.py, objetos.py] as M7
+  [M8 Generador de reglas\ngenerador_reglas.py] as M8
+}
+
+[Entrenamiento\nentrenamiento.py] as ENT
+
+database "gramatica/\nreglas.pcfg\nobjetos.json" as GRAM
+database "modelos/\nnb.json rl.json\nhmm.json pcfg.pcfg" as MOD
+database "datos/\ntrain dev test\nhumano .jsonl" as DAT
+
+CLI ..> ITRAD
+GUI ..> ITRAD
+RUN ..> ITRAD
+CLI ..> PRES
+GUI ..> PRES
+CLI ..> ENT : entrenar
+
+PIPE --> M1 : 1 tokens
+PIPE --> M2 : 2 correcciones
+PIPE --> M3 : 3 intención
+PIPE --> M4 : 4 etiquetas <UNK>
+PIPE --> M5 : 5 k árboles
+PIPE --> M7 : 6 formas lógicas
+PIPE --> M8 : 7 iptables y ACL
+
+ENT ..> DAT : lee train
+ENT ..> MOD : escribe
+ENT ..> GRAM : lee reglas.pcfg
+PIPE ..> MOD : carga perezosa
+PIPE ..> GRAM
+M2 ..> DAT : n-gramas de train
+@enduml

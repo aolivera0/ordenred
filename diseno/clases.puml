@@ -1,0 +1,135 @@
+@startuml clases
+!include estilo.iuml
+title OrdenRed · Diagrama de clases (contratos C1–C7 tal como están en el código)
+hide empty members
+skinparam classAttributeIconSize 0
+
+class Token <<dataclass frozen, C1>> {
+  +texto: str
+  +forma: str
+  +tipo: str
+  +terminal: str {property}
+}
+class Arbol <<dataclass, C3>> {
+  +etiqueta: str
+  +hijos: list[Arbol]
+  +token: Token | None
+  +logprob: float
+  +es_preterminal: bool {property}
+}
+class FormaLogica <<dataclass, C4>> {
+  +accion: str
+  +protocolo: str
+  +origen, destino: str | None
+  +puerto_destino, puerto_origen: tuple[int,int] | None
+  +cadena: str
+  +interfaz, tasa, redirigir_a: str | None
+  +a_logica(): str
+  +a_dict(): dict
+  +desde_dict(d): FormaLogica {static}
+}
+class ModeloNGramas <<C6, rol 3>> {
+  +n: int
+  +suavizado: str
+  +unidad: str
+  +entrenar(secuencias)
+  +ajustar_lambdas(dev)
+  +logprob(secuencia): float
+  +perplejidad(secuencias): float
+}
+class Corrector <<C6, rol 3>> {
+  +vocabulario: set[str]
+  +corregir(tokens): tuple[list[Token], list[tuple]]
+}
+interface Clasificador <<Protocol, C6>> {
+  +entrenar(X, y)
+  +predecir(terminales): (str, dict[str,float])
+}
+class NaiveBayes <<rol 4>> {
+  +guardar(ruta)
+  +cargar(ruta) {static}
+}
+class RegresionLogistica <<rol 4>> {
+  +guardar(ruta)
+  +cargar(ruta) {static}
+}
+class HMM <<rol 4>> {
+  +entrenar(oraciones)
+  +viterbi(palabras): (list[str], float)
+  +etiquetas_unk(palabras, posiciones, permitidas): dict[int,str]
+  +guardar(ruta)
+  +cargar(ruta) {static}
+}
+class ReglaPCFG <<frozen>> {
+  +izq: str
+  +der: tuple[str,...]
+  +prob: float
+  +logprob: float
+}
+class PCFG <<rol 1>> {
+  +simbolo_inicial: str
+  +indice_lexico, indice_unario, indice_binario
+  +desde_archivo(ruta): PCFG {static}
+  +estimar_desde_treebank(arboles, suavizado)
+  +guardar(ruta)
+}
+class ParserCYK <<rol 1>> {
+  +analizar(terminales, k, etiquetas_unk, tokens): list[Arbol]
+}
+class TablaObjetos <<rol 2>> {
+  +desde_archivo(ruta) {static}
+  +servicio(nombre): (str, int|None) | None
+  +red(nombre): str | None
+}
+class Interprete <<rol 2>> {
+  +interpretar(arbol): list[FormaLogica]
+}
+class generador_reglas <<módulo, rol 2>> {
+  +a_iptables(fls): list[str]
+  +a_acl_cisco(fls, numero): list[str]
+}
+class Resultado <<dataclass, C7>> {
+  +texto: str
+  +tokens: list[Token]
+  +correcciones: list[tuple[str,str,float]]
+  +intencion: str | None
+  +prob_intencion: dict[str,float]
+  +etiquetas_unk: dict[int,str]
+  +arboles: list[Arbol]
+  +formas_logicas: list[FormaLogica]
+  +iptables, acl: list[str]
+  +advertencias: list[str]
+  +tiempos_ms: dict[str,float]
+}
+class Pipeline <<C7, rol 6>> {
+  +config: dict
+  -_inyectados: dict
+  -_cache: dict
+  +traducir(texto): Resultado
+  +recargar()
+  -_componente(nombre)
+  -_etiquetar_desconocidas(r, pcfg, terminales)
+}
+
+Arbol o-- "0..*" Arbol : hijos
+Arbol --> "0..1" Token
+Corrector --> "2" ModeloNGramas : lm_palabras\nlm_caracteres
+Clasificador <|.. NaiveBayes
+Clasificador <|.. RegresionLogistica
+PCFG *-- "1..*" ReglaPCFG
+ParserCYK --> PCFG
+ParserCYK ..> Arbol : crea
+Interprete --> TablaObjetos
+Interprete ..> FormaLogica : crea
+generador_reglas ..> FormaLogica : usa
+Pipeline ..> Resultado : crea
+Pipeline --> "0..1" Corrector
+Pipeline --> "1" Clasificador
+Pipeline --> "0..1" HMM
+Pipeline --> "1" ParserCYK
+Pipeline --> "1" Interprete
+Pipeline ..> generador_reglas
+Resultado o-- Token
+Resultado o-- Arbol
+Resultado o-- FormaLogica
+@enduml

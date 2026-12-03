@@ -1,0 +1,33 @@
+@startuml casos_de_uso
+!include estilo.iuml
+title OrdenRed · Diagrama de casos de uso
+left to right direction
+
+actor "Administrador\nde red" as Admin
+actor "Integrante del grupo\n(experimentos)" as Exp
+
+rectangle "OrdenRed" {
+  usecase "Traducir una orden\n(CLI traducir o GUI)" as UC1
+  usecase "Traducir un archivo\nde órdenes (CLI lote)" as UC2
+  usecase "Ver correcciones\ny P(intención)" as UC3
+  usecase "Ver los k mejores\nárboles y su P" as UC4
+  usecase "Ver formas lógicas" as UC5
+  usecase "Copiar / exportar reglas\niptables y ACL Cisco" as UC6
+  usecase "Revisar advertencias\n(ambigua, sin análisis, …)" as UC7
+  usecase "Entrenar modelos\n(CLI entrenar)" as UC8
+  usecase "Correr escenarios E1–E5\n(experimentos/runner.py)" as UC9
+}
+
+Admin --> UC1
+Admin --> UC2
+Admin --> UC8
+Exp --> UC8
+Exp --> UC9
+UC1 ..> UC7 : <<include>>
+UC3 ..> UC1 : <<extend>>
+UC4 ..> UC1 : <<extend>>
+UC5 ..> UC1 : <<extend>>
+UC6 ..> UC1 : <<extend>>
+UC2 ..> UC1 : <<include>>
+UC9 ..> UC1 : <<include>>
+@enduml

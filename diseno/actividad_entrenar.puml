@@ -1,0 +1,27 @@
+@startuml actividad_entrenar
+!include estilo.iuml
+title Actividad de «cli entrenar» (entrenamiento.entrenar_modelos)
+
+start
+:leer datos/train.jsonl (C5);
+:tokenizar cada orden y comprobar\nque las formas coinciden con "tokens";
+:terminales de cada orden ("<CIDR>", "<NUM>"…);
+fork
+  :NaiveBayes.entrenar(terminales, intenciones)\n→ modelos/nb.json;
+fork again
+  :RegresionLogistica(tasa 0,5; 1000 épocas)\n→ modelos/rl.json;
+fork again
+  :HMM.entrenar([(terminal, etiqueta)])\n→ modelos/hmm.json;
+fork again
+  :PCFG.desde_archivo(reglas.pcfg);
+  :estimar_desde_treebank(árboles de oro, α)\n(M6, AIMA §24.3.2);
+  :guardar → modelos/pcfg.pcfg;
+end fork
+note right
+  cada modelo es independiente:
+  si uno falla, se informa y
+  los demás se guardan
+end note
+:informe: modelos guardados y errores;
+stop
+@enduml

@@ -1,0 +1,9 @@
+' Estilo común de los diagramas de OrdenRed: blanco y negro, fondo blanco, apto para imprimir.
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 12
+skinparam dpi 150
+skinparam roundcorner 6
+skinparam packageStyle rectangle

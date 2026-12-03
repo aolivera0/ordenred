@@ -1,0 +1,52 @@
+@startuml actividad_traducir
+!include estilo.iuml
+title Actividad de Pipeline.traducir con sus advertencias
+
+start
+:tokenizar(texto) (M1);
+if (¿etapa falló?) then (sí)
+  :advertencia «etapa omitida» (o se propaga si estricto);
+  stop
+endif
+if (¿hay tokens?) then (no)
+  :advertencia «orden vacía»;
+  stop
+endif
+if (usar_corrector) then (sí)
+  :Corrector.corregir (M2);
+  note right: si falla: advertencia y\nsigue con los tokens sin corregir
+endif
+:Clasificador.predecir(terminales) (M3)\n→ intención y P(intención);
+note right: si falla: intención = None
+:buscar posiciones fuera de PCFG.indice_lexico;
+if (¿terminal especial (<IFAZ>, <RANGO>…) sin regla?) then (sí)
+  :advertencia «terminal no existe en la gramática»;
+endif
+if (¿palabras desconocidas?) then (sí)
+  if (usar_hmm) then (sí)
+    :HMM.etiquetas_unk (M4)\nrestringido a preterminales_de_palabra;
+    :advertencia «etiquetadas por el HMM»;
+  else (no)
+    :advertencia «sin etiquetar (HMM desactivado)»;
+  endif
+endif
+:ParserCYK.analizar(k mejores) (M5/M6);
+if (¿hay árboles?) then (no)
+  :advertencia «sin análisis»;
+  stop
+endif
+if (¿2 o más árboles?) then (sí)
+  :advertencia «orden ambigua»\n(% de P del mejor);
+endif
+:Interprete.interpretar(mejor árbol) (M7);
+if (¿formas lógicas?) then (no)
+  :advertencia «sin forma lógica»;
+  stop
+endif
+if (¿acción ≠ intención?) then (sí)
+  :advertencia «intención y árbol no coinciden»;
+endif
+:a_iptables y a_acl_cisco (M8);
+:Resultado con tiempos_ms por etapa;
+stop
+@enduml

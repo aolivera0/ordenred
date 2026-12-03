@@ -1,0 +1,51 @@
+@startuml secuencia_traducir
+!include estilo.iuml
+title Secuencia de Pipeline.traducir("bloqea el ssh desde 10.0.0.0/8")
+autonumber
+skinparam sequenceMessageAlign left
+
+actor Usuario
+participant "CLI / GUI" as UI
+participant "Pipeline" as P
+participant "tokenizar\n(M1)" as TK
+participant "Corrector\n(M2)" as CO
+participant "Clasificador\n(M3)" as CL
+participant "HMM\n(M4)" as H
+participant "ParserCYK\n(M5/M6)" as CYK
+participant "Interprete\n(M7)" as I
+participant "generador_reglas\n(M8)" as G
+
+Usuario -> UI : escribe la orden
+UI -> P : traducir(texto)
+P -> TK : tokenizar(texto)
+TK --> P : 5 tokens (… 10.0.0.0/8 tipo CIDR)
+opt config["usar_corrector"]
+  P -> CO : corregir(tokens)
+  CO --> P : tokens, [("bloqea", "bloquea", log P)]
+end
+P -> P : terminales = [t.terminal]\n["bloquea","el","ssh","desde","<CIDR>"]
+P -> CL : predecir(terminales)
+CL --> P : ("BLOQUEAR", {BLOQUEAR: p, …})
+P -> P : posiciones fuera de\nPCFG.indice_lexico
+opt hay palabras <UNK> y config["usar_hmm"]
+  P -> H : etiquetas_unk(terminales, posiciones,\npreterminales_de_palabra(pcfg))
+  H --> P : {posición: etiqueta}
+end
+P -> CYK : analizar(terminales, k, etiquetas_unk, tokens)
+CYK --> P : k árboles ordenados por log P
+alt sin árboles
+  P -> P : advertencia «sin análisis»
+  P --> UI : Resultado sin reglas
+else uno o más árboles
+  P -> P : si hay 2 o más: advertencia «orden ambigua»
+  P -> I : interpretar(arboles[0])
+  I --> P : [FormaLogica(BLOQUEAR, tcp,\norigen 10.0.0.0/8, puerto 22)]
+  P -> P : si accion ≠ intencion:\nadvertencia «no coinciden»
+  P -> G : a_iptables(fls)
+  G --> P : ["iptables -A INPUT -s 10.0.0.0/8 -p tcp --dport 22 -j DROP"]
+  P -> G : a_acl_cisco(fls, 101)
+  G --> P : ["access-list 101 deny tcp 10.0.0.0 0.255.255.255 any eq 22"]
+  P --> UI : Resultado (con tiempos_ms por etapa)
+end
+UI --> Usuario : reglas, árbol, P(intención), advertencias
+@enduml

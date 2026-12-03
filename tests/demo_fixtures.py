@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sys
 
-from tests.dobles import componentes_dobles, config_fixtures, modelos_fixtures
+from tests.dobles import componentes_dobles, config_fixtures, modelos_fixtures, tokenizar_doble
 
 
 def fabrica(dir_modelos):
@@ -37,7 +37,7 @@ def main(argv=None) -> int:
         return 0
     from ordenred import cli
 
-    return cli.main(argv, fabrica_pipeline=fabrica(dir_modelos))
+    return cli.main(argv, fabrica_pipeline=fabrica(dir_modelos), tokenizar=tokenizar_doble)
 
 
 if __name__ == "__main__":
