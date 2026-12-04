@@ -28,7 +28,7 @@ package "Etapas (contratos C1–C6)" {
 
 database "gramatica/\nreglas.pcfg\nobjetos.json" as GRAM
 database "modelos/\nnb.json rl.json\nhmm.json pcfg.pcfg" as MOD
-database "datos/\ntrain dev test\nhumano .jsonl" as DAT
+database "datos/\ntrain dev test\n.jsonl" as DAT
 
 CLI ..> ITRAD
 GUI ..> ITRAD
