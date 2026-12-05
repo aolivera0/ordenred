@@ -157,8 +157,32 @@ advertencia si falla.
 
 \subsubsection{Módulos de las etapas}
 
-\paragraph{Tokenizador (rol 5).} \pendiente{rol 5: responsabilidad, expresiones regulares, normalización,
-contracciones, casos borde, pruebas; generador del corpus y ruido.}
+\paragraph{Tokenizador, ruido y generador del corpus (rol 5).}
+El módulo \codigo{tokenizador.py} (M1, contrato C1) implementa \codigo{normalizar(cadena)} y
+\codigo{tokenizar(texto) -> list[Token]} utilizando únicamente expresiones regulares (\codigo{re}) y
+\codigo{unicodedata}. La normalización pasa a minúsculas y elimina marcas diacríticas mediante descomposición
+NFD preservando la letra «ñ». El separador divide por espacios y puntuación externa sin fragmentar los
+caracteres internos de entidades de red (\codigo{.}, \codigo{/}, \codigo{:}, \codigo{-}), y clasifica cada
+pieza en orden estricto de precedencia: \codigo{CIDR} (IPv4 válida con prefijo \codigo{/0}--\codigo{/32}),
+\codigo{IP} (cuatro octetos \codigo{0}--\codigo{255}), \codigo{RANGO} (\codigo{a-b} o \codigo{a:b} con
+$0 \le a \le b \le 65\,535$), \codigo{IFAZ} (interfaces Linux como \codigo{eth0}, \codigo{eth0.100},
+\codigo{enp3s0} y Cisco como \codigo{Gi0/1}, \codigo{GigabitEthernet0/1}, excluyendo el pronombre «lo»),
+\codigo{NUM} y \codigo{PALABRA}. Las contracciones «al» y «del» se expanden a «a el» y «de el» para no
+duplicar reglas gramaticales, y las direcciones mal formadas (\codigo{10.0.0.256}, \codigo{10.0.0.0/33},
+rangos invertidos como \codigo{2000-1000}) se degradan a \codigo{PALABRA} para que el resto del sistema las
+gestione como \codigo{<UNK>}.
+
+El módulo \codigo{datos/ruido.py} implementa \codigo{agregar\_ruido(texto, tasa, rng)} para el corrector y
+E2: aplica sustitución por tecla vecina sobre una distribución QWERTY en español (incluyendo «ñ»), omisión,
+inserción y transposición con probabilidad \codigo{tasa} por carácter alfabético, dejando intactas todas las
+entidades protegidas (\codigo{IP}, \codigo{CIDR}, \codigo{NUM}, \codigo{RANGO}, \codigo{IFAZ}). Por su parte,
+\codigo{datos/generador\_corpus.py} implementa \codigo{generar(n, semilla, ruta\_gramatica, ruta\_objetos)}
+con estrategia no circular (muestrea primero \codigo{FormaLogica} y construye simultáneamente texto y árbol
+compatible con C2, marcando \codigo{ambigua} con \codigo{ParserCYK} a $k=2$ y validando cada registro con
+\codigo{ordenred.corpus.validar\_registro}) y \codigo{dividir(registros, semilla=2026)}, que parte el corpus
+de forma estratificada por intención en 70\,\%/15\,\%/15\,\%. Sus pruebas unitarias y de integración residen
+en \codigo{tests/test\_tokenizador.py}, \codigo{tests/test\_ruido.py}, \codigo{tests/test\_generador\_corpus.py}
+y \codigo{tests/test\_integracion.py} (30 órdenes de punta a punta cubriendo las 7 acciones y coordinación).
 
 \paragraph{N-gramas y corrector (rol 3).} \pendiente{rol 3: API de \codigo{ModeloNGramas} y \codigo{Corrector},
 suavizados, ajuste de $\lambda$, modelo de errores, pruebas.}
