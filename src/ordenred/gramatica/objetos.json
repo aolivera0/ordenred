@@ -1,0 +1,33 @@
+{
+  "servicios": {
+    "ssh": ["tcp", 22],
+    "http": ["tcp", 80],
+    "https": ["tcp", 443],
+    "dns": ["udp", 53],
+    "ftp": ["tcp", 21],
+    "smtp": ["tcp", 25],
+    "telnet": ["tcp", 23],
+    "ping": ["icmp", null],
+    "ntp": ["udp", 123],
+    "snmp": ["udp", 161],
+    "rdp": ["tcp", 3389],
+    "mysql": ["tcp", 3306],
+    "postgresql": ["tcp", 5432],
+    "smb": ["tcp", 445],
+    "dhcp": ["udp", 67],
+    "web": ["tcp", 80]
+  },
+  "redes": {
+    "invitados": "192.168.50.0/24",
+    "dmz": "192.168.100.0/24",
+    "oficina": "192.168.10.0/24",
+    "web": "10.0.0.0/24",
+    "administracion": "10.1.0.0/24",
+    "servidores": "10.0.1.0/24",
+    "laboratorio": "192.168.20.0/24",
+    "wifi": "192.168.30.0/24",
+    "vpn": "10.8.0.0/24",
+    "produccion": "10.2.0.0/24",
+    "servidor web": "10.0.0.10"
+  }
+}
