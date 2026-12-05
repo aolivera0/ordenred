@@ -98,10 +98,11 @@ class TestCLI(unittest.TestCase):
     def test_cli_real_informa_lo_pendiente(self):
         out = io.StringIO()
         codigo = cli.main(["traducir", "bloquea ssh"], salida=out)
-        self.assertEqual(codigo, 1)
         texto = out.getvalue()
+        self.assertEqual(codigo, 0)
         self.assertIn("bloquea", texto)
-        self.assertTrue("rol 1" in texto or "rol 3" in texto)
+        self.assertIn("iptables -A INPUT -p tcp --dport 22 -j DROP", texto)
+        self.assertTrue("rol 3" in texto or "rol 4" in texto)
 
 
 if __name__ == "__main__":

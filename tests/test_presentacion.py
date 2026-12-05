@@ -58,9 +58,9 @@ class TestPresentacion(unittest.TestCase):
             [("bloquea", "bloqea"), ("el", None), ("ssh", "sh")],
         )
 
-    def test_formas_logicas_con_a_logica_pendiente(self):
+    def test_formas_logicas_usa_a_logica(self):
         lineas = texto_formas_logicas([FormaLogica("BLOQUEAR", "tcp", puerto_destino=(22, 22))])
-        self.assertIn('"accion": "BLOQUEAR"', lineas[0])  # a_logica (rol 2) aún es stub: cae en a_dict
+        self.assertEqual(lineas[0], "Bloquear(x) ∧ Puerto(x, 22) ∧ Proto(x, tcp)")
 
     def test_formato_prob(self):
         self.assertEqual(formato_prob(-math.inf), "0")

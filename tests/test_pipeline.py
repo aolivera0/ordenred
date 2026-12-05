@@ -1,8 +1,9 @@
 """Pruebas del pipeline (C7). Dueño: rol 6.
 
-Usan los módulos reales que ya existen (PCFG y CYK del rol 1, NB, RL y HMM del rol 4) con la mini
-gramática y el mini corpus, y dobles (tests/dobles.py) para lo que aún es stub (roles 2, 3 y 5).
-`TestIntegracionReal` corre el pipeline sin dobles y se salta mientras falte algún módulo o dato.
+Usan los módulos reales que ya existen (PCFG y CYK del rol 1, semántica y reglas del rol 2,
+tokenizador del rol 5, NB, RL y HMM del rol 4) con la mini gramática y el mini corpus, y dobles
+(tests/dobles.py) para lo que aún es stub (rol 3). `TestIntegracionReal` corre el pipeline sin
+dobles y se salta mientras falte algún módulo o dato (corpus de producción, modelos o el corrector).
 """
 import math
 import shutil
@@ -139,21 +140,31 @@ class TestDegradacion(ConModelos):
 
     def test_estricto_por_omision_propaga_el_stub(self):
         self.assertTrue(CONFIG_POR_OMISION["estricto"])
-        # El tokenizador (rol 5) ya está en main; el siguiente archivo que falta es
-        # gramatica/reglas.pcfg (rol 1), que el corrector pide al cargarse.
+        # Gramática (rol 1), semántica (rol 2) y tokenizador (rol 5) ya están en main.
+        # El siguiente archivo que falta es datos/train.jsonl, que el corrector pide al cargarse.
         with self.assertRaises(FileNotFoundError) as ctx:
             Pipeline().traducir("bloquea ssh")
-        self.assertIn("reglas.pcfg", str(ctx.exception))
+        self.assertIn("train.jsonl", str(ctx.exception))
 
     def test_no_estricto_anota_la_etapa_pendiente(self):
         r = Pipeline({"estricto": False}).traducir("bloquea ssh")
         self.assertEqual([t.texto for t in r.tokens], ["bloquea", "ssh"])
-        self.assertTrue(any("rol 1" in a or "rol 3" in a for a in r.advertencias))
+        self.assertTrue(any("rol 3" in a for a in r.advertencias))
 
     def test_semantica_pendiente_conserva_los_arboles(self):
+        # El rol 2 ya está en main; se inyectan stubs para comprobar que, si la
+        # semántica falla, el pipeline conserva los árboles y la intención.
+        class InterpreteStub:
+            def interpretar(self, arbol):
+                raise NotImplementedError("semántica")
+
+        def stub(*_a, **_k):
+            raise NotImplementedError("semántica")
+
         comp = componentes_dobles()
-        for clave in ("interprete", "a_iptables", "a_acl_cisco"):
-            del comp[clave]
+        comp["interprete"] = InterpreteStub()
+        comp["a_iptables"] = stub
+        comp["a_acl_cisco"] = stub
         p = Pipeline(config_fixtures(self.dir_modelos, estricto=False), componentes=comp)
         r = p.traducir("bloquea ssh")
         self.assertTrue(r.arboles)
@@ -190,7 +201,7 @@ class TestDegradacion(ConModelos):
         p._cargar_pcfg = contar
         p.traducir("bloquea ssh")
         p.traducir("bloquea ssh")
-        self.assertEqual(len(llamadas), 1)  # la gramática real aún no existe; no se reintenta en cada orden
+        self.assertEqual(len(llamadas), 1)  # la carga perezosa no se reintenta en cada orden
         p.recargar()
         p.traducir("bloquea ssh")
         self.assertEqual(len(llamadas), 2)
