@@ -351,7 +351,7 @@ Formato de cada rol: **misión → depende de / entrega a → tareas fechadas �
 - [x] **Lun 23:** esqueleto `src/ordenred/` con todos los contratos de la §2 como *stubs*; `tests/fixtures/` con `mini.pcfg` (29 reglas), `mini_corpus.jsonl` (5 órdenes) y `mini_cyk_esperado.json`. *(Hecho.)*
 - [x] **Lun 23:** `arbol.py` completo (`a_corchetes`, `desde_corchetes`, `preterminales`, `hojas`, `reglas`) con pruebas. *(Hecho.)*
 - [ ] **Mar 24:** revisar el esqueleto con el grupo en H0 y subirlo al repositorio compartido.
-- [ ] **Mié 25–Jue 26:** `gramatica/reglas.pcfg` v1 junto con los roles 2 y 5: unas 60–120 reglas y un léxico de ≈ 150 palabras, que incluya las ambigüedades de la §2.
+- [x] **Mié 25–Jue 26:** `gramatica/reglas.pcfg` v1 junto con los roles 2 y 5: unas 60–120 reglas y un léxico de ≈ 150 palabras, que incluya las ambigüedades de la §2. *(PR #5 y corrección en el PR siguiente: terminales de C1, 7 acciones, objetos con nombre y las tres ambigüedades; `tests/test_gramatica.py`.)*
 - [ ] **Mié 25–Vie 27:** `pcfg.py`: lectura y validación del archivo (que las reglas de cada no terminal sumen 1 y que estén en el formato permitido), `guardar`.
 - [x] **Jue 26–Sáb 28:** `cyk.py`: CYK probabilístico (AIMA fig. 24.5) en log-probabilidades y punteros de retroceso; clausura unaria; reconstrucción del árbol. *(PR #1. Se implementó con diccionarios, no con tabla NumPy: decidir si se cambia o si NumPy se justifica con otros módulos.)*
 - [x] **Sáb 28–Dom 29:** *k* mejores árboles (*k*-best por celda, *k* ≤ 5); uso de `etiquetas_unk` del HMM para posiciones `<UNK>`.

@@ -14,13 +14,10 @@ from ordenred import (
     clasificadores,
     corrector,
     cyk,
-    generador_reglas,
     hmm,
     ngramas,
-    objetos,
     pcfg,
     pipeline,
-    semantica,
     tokenizador,
 )
 from ordenred.corpus import cargar_jsonl, validar_registro
@@ -42,19 +39,7 @@ PENDIENTES = [
     # ("PCFG.estimar_desde_treebank (rol 1)", lambda: pcfg.PCFG().estimar_desde_treebank([])),
     # ("PCFG.guardar (rol 1)", lambda: pcfg.PCFG().guardar("/dev/null")),
     # ("ParserCYK.analizar (rol 1)", lambda: cyk.ParserCYK(pcfg.PCFG()).analizar(["bloquea"])),
-    (
-        "TablaObjetos.desde_archivo (rol 2)",
-        lambda: objetos.TablaObjetos.desde_archivo(str(FIXTURES / "mini_objetos.json")),
-    ),
-    ("TablaObjetos.servicio (rol 2)", lambda: objetos.TablaObjetos().servicio("ssh")),
-    ("TablaObjetos.red (rol 2)", lambda: objetos.TablaObjetos().red("invitados")),
-    ("FormaLogica.a_logica (rol 2)", lambda: FormaLogica("BLOQUEAR").a_logica()),
-    (
-        "Interprete.interpretar (rol 2)",
-        lambda: semantica.Interprete(objetos.TablaObjetos()).interpretar(None),
-    ),
-    ("a_iptables (rol 2)", lambda: generador_reglas.a_iptables([])),
-    ("a_acl_cisco (rol 2)", lambda: generador_reglas.a_acl_cisco([])),
+    # --- ROL 2: TablaObjetos, FormaLogica.a_logica, Interprete, a_iptables y a_acl_cisco ---
     # Pipeline.traducir (rol 6): implementado; ver tests/test_pipeline.py.
 ]
 

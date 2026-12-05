@@ -120,9 +120,48 @@ class TestE4(unittest.TestCase):
             self.assertTrue(all(p.stat().st_size > 0 for p in hechas))
 
 
+MODULOS = (("E2", "e2_ruido"), ("E3", "e3_ambiguedad"), ("E5", "e5_escalabilidad"))
+
+
+class TestContrato(unittest.TestCase):
+    """Un escenario entregado debe cumplir el contrato de PROTOCOLOS.md; si no, es un error y no un pendiente."""
+
+    def test_modulos_entregados_corren_con_fixtures(self):
+        for clave, modulo in MODULOS:
+            if not (RAIZ / "experimentos" / f"{modulo}.py").is_file():
+                continue
+            with self.subTest(clave=clave):
+                filas = runner.correr(clave, [0, 1], {"fixtures": True, "repeticiones": 1})
+                resumen = runner.resumir(clave, filas)
+                for nombre, tabla in runner.ESCENARIOS[clave].tablas.items():
+                    metricas = {f["metrica"] for f in resumen[nombre]}
+                    self.assertEqual(metricas, set(tabla.metricas))
+                    self.assertTrue(all(f["n"] == 2 for f in resumen[nombre]))
+
+    def test_modulo_sin_correr(self):
+        with mock.patch.object(runner, "_cargar_modulo", return_value=object()):
+            with self.assertRaises(runner.ContratoIncumplido):
+                runner.correr("E3", [0], {"fixtures": True})
+            with _silencio(), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(runner.main(["E3", "--fixtures"]), 1)
+            self.assertIn("ERROR de contrato", err.getvalue())
+
+    def test_filas_sin_las_columnas_del_contrato(self):
+        malas = [
+            [],
+            [{"tabla": "otra", "pcfg": "uniforme"}],
+            [{"tabla": "rango", "pcfg": "uniforme", "top1": 1.0}],  # faltan en_k y rango_reciproco
+        ]
+        for filas in malas:
+            falso = mock.Mock(correr=mock.Mock(return_value=filas))
+            with self.subTest(filas=filas), mock.patch.object(runner, "_cargar_modulo", return_value=falso):
+                with self.assertRaises(runner.ContratoIncumplido):
+                    runner.correr("E3", [0])
+
+
 class TestRegistro(unittest.TestCase):
     def test_escenarios_de_modulo_pendientes(self):
-        for clave, modulo in (("E2", "e2_ruido"), ("E3", "e3_ambiguedad"), ("E5", "e5_escalabilidad")):
+        for clave, modulo in MODULOS:
             if (RAIZ / "experimentos" / f"{modulo}.py").is_file():
                 continue  # ya lo entregó su dueño
             with self.subTest(clave=clave), self.assertRaises(runner.EscenarioPendiente):

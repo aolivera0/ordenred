@@ -1,0 +1,271 @@
+# Gramática PCFG de OrdenRed (formato C2). Dueño: rol 1.
+# Reglas binarias (A -> B C), unarias (A -> B; el CYK aplica la clausura unaria) y léxicas (A -> "w").
+# Los terminales son Token.terminal (C1): la forma normalizada de la palabra (minúsculas, sin tildes; el
+# tokenizador ya separa «al» → «a el» y «del» → «de el») o un terminal especial: "<IP>", "<CIDR>",
+# "<NUM>", "<RANGO>", "<IFAZ>". Las preterminales son el conjunto de etiquetas del HMM (C6).
+# Las probabilidades son iniciales: M6 las reestima por máxima verosimilitud sobre el treebank.
+# Es una ampliación de tests/fixtures/mini.pcfg: los árboles del mini corpus son árboles de esta gramática.
+# Ambigüedades buscadas para E3: adjunción (SN -> SN SP frente a SV -> SV SP), coordinación
+# (SN -> SN SNC) y «de» como origen (PORIG) o pertenencia (PREP).
+
+# Oración: un verbo de acción con sus complementos; opcionalmente precedido de «quiero», «puedes»…
+S       -> SV               [0.9]
+S       -> VMOD SV          [0.1]
+
+# Sintagma verbal. SV -> SV SP permite encadenar complementos (origen, destino, puerto, interfaz…)
+SV      -> VACC SN          [0.5]
+SV      -> SV SP            [0.4]
+SV      -> VACC             [0.1]
+
+# Sintagma nominal. SN -> SN SP compite con SV -> SV SP: es la ambigüedad de adjunción (E3).
+# SN -> SN SNC es la coordinación «http y ssh» (otra ambigüedad buscada).
+# Las formas «escuetas» (sin artículo) van aquí; las que llevan artículo, en NUC.
+SN      -> DET NUC          [0.38]
+SN      -> SERV             [0.1]
+SN      -> DIR              [0.12]
+SN      -> PROTO            [0.03]
+SN      -> IFAZ             [0.02]
+SN      -> ANY              [0.02]
+SN      -> NPUERTO NUMERO   [0.03]
+SN      -> NPUERTO RANGO    [0.01]
+SN      -> NHOST DIR        [0.03]
+SN      -> NRED DIR         [0.03]
+SN      -> NTRAF PROTO      [0.01]
+SN      -> CUANT SN         [0.03]
+SN      -> CUALQ NUC        [0.02]
+SN      -> SN SP            [0.12]
+SN      -> SN SNC           [0.05]
+
+# Núcleo nominal (después del artículo)
+NUC     -> NTRAF            [0.2]
+NUC     -> SERV             [0.12]
+NUC     -> NPUERTO NUMERO   [0.12]
+NUC     -> NPUERTO RANGO    [0.03]
+NUC     -> NPUERTO SERV     [0.02]
+NUC     -> NTRAF PROTO      [0.06]
+NUC     -> NTRAF SERV       [0.05]
+NUC     -> NUC ADJ          [0.04]
+NUC     -> NPROTO PROTO     [0.02]
+NUC     -> NHOST DIR        [0.06]
+NUC     -> NRED DIR         [0.06]
+NUC     -> NHOST NOMBRE     [0.05]
+NUC     -> NRED NOMC        [0.06]
+NUC     -> NHOST            [0.02]
+NUC     -> NLUGAR           [0.02]
+NUC     -> NIFAZ IFAZ       [0.02]
+NUC     -> NREGLA NUMERO    [0.02]
+NUC     -> NREGLA           [0.01]
+NUC     -> NCADENA CADENA   [0.02]
+
+# Objeto con nombre: «la red de invitados» (el nombre se resuelve con objetos.json, rol 2)
+NOMC    -> PREP NOMBRE      [1.0]
+
+# Coordinación
+SNC     -> CONJ SN          [1.0]
+
+# Sintagma preposicional. «de» es PORIG (origen) o PREP (pertenencia): otra fuente de ambigüedad.
+SP      -> PORIG SN         [0.3]
+SP      -> PDEST SN         [0.25]
+SP      -> PPUERTO SN       [0.2]
+SP      -> PREP SN          [0.12]
+SP      -> PEN SN           [0.08]
+SP      -> PDEST LIM        [0.05]
+
+# Límite de tasa (LIMITAR): «a 10 conexiones por minuto»
+LIM     -> CANT TASA        [1.0]
+
+CANT    -> NUMERO NTRAF     [1.0]
+
+TASA    -> PPUERTO NTIEMPO  [1.0]
+
+# ---------------------------------------------------------------- Léxico
+# Verbos de acción, imperativo e infinitivo. La intención la decide el clasificador (rol 4)
+# y el rol 2 asocia cada verbo a su acción: PERMITIR, BLOQUEAR, RECHAZAR, LIMITAR, REDIRIGIR, ELIMINAR, LISTAR.
+VACC    -> "permite"        [0.0564]
+VACC    -> "bloquea"        [0.0571]
+VACC    -> "rechaza"        [0.0571]
+VACC    -> "permitir"       [0.0286]
+VACC    -> "bloquear"       [0.0286]
+VACC    -> "rechazar"       [0.0286]
+VACC    -> "acepta"         [0.0286]
+VACC    -> "deniega"        [0.0286]
+VACC    -> "descarta"       [0.0286]
+VACC    -> "limita"         [0.0286]
+VACC    -> "redirige"       [0.0286]
+VACC    -> "elimina"        [0.0286]
+VACC    -> "lista"          [0.0286]
+VACC    -> "muestra"        [0.0286]
+VACC    -> "aceptar"        [0.0143]
+VACC    -> "habilita"       [0.0143]
+VACC    -> "habilitar"      [0.0143]
+VACC    -> "abre"           [0.0143]
+VACC    -> "abrir"          [0.0143]
+VACC    -> "deja"           [0.0143]
+VACC    -> "dejar"          [0.0143]
+VACC    -> "denegar"        [0.0143]
+VACC    -> "niega"          [0.0143]
+VACC    -> "negar"          [0.0143]
+VACC    -> "descartar"      [0.0143]
+VACC    -> "impide"         [0.0143]
+VACC    -> "impedir"        [0.0143]
+VACC    -> "cierra"         [0.0143]
+VACC    -> "cerrar"         [0.0143]
+VACC    -> "prohibe"        [0.0143]
+VACC    -> "prohibir"       [0.0143]
+VACC    -> "corta"          [0.0143]
+VACC    -> "cortar"         [0.0143]
+VACC    -> "limitar"        [0.0143]
+VACC    -> "restringe"      [0.0143]
+VACC    -> "restringir"     [0.0143]
+VACC    -> "redirigir"      [0.0143]
+VACC    -> "reenvia"        [0.0143]
+VACC    -> "reenviar"       [0.0143]
+VACC    -> "desvia"         [0.0143]
+VACC    -> "desviar"        [0.0143]
+VACC    -> "eliminar"       [0.0143]
+VACC    -> "borra"          [0.0143]
+VACC    -> "borrar"         [0.0143]
+VACC    -> "quita"          [0.0143]
+VACC    -> "quitar"         [0.0143]
+VACC    -> "listar"         [0.0143]
+VACC    -> "mostrar"        [0.0143]
+VACC    -> "consulta"       [0.0143]
+VACC    -> "consultar"      [0.0143]
+
+# Verbo modal de cortesía o deseo
+VMOD    -> "quiero"         [0.25]
+VMOD    -> "necesito"       [0.25]
+VMOD    -> "puedes"         [0.25]
+VMOD    -> "podrias"        [0.25]
+
+DET     -> "el"             [0.25]
+DET     -> "la"             [0.25]
+DET     -> "los"            [0.1667]
+DET     -> "las"            [0.1667]
+DET     -> "un"             [0.0833]
+DET     -> "una"            [0.0833]
+
+NTRAF   -> "trafico"        [0.2665]
+NTRAF   -> "acceso"         [0.1333]
+NTRAF   -> "conexiones"     [0.1333]
+NTRAF   -> "conexion"       [0.0667]
+NTRAF   -> "paquetes"       [0.0667]
+NTRAF   -> "paquete"        [0.0667]
+NTRAF   -> "peticiones"     [0.0667]
+NTRAF   -> "peticion"       [0.0667]
+NTRAF   -> "solicitudes"    [0.0667]
+NTRAF   -> "comunicacion"   [0.0667]
+
+# Servicios con nombre (puerto y protocolo en objetos.json, rol 2)
+SERV    -> "ssh"            [0.1357]
+SERV    -> "http"           [0.1364]
+SERV    -> "https"          [0.1364]
+SERV    -> "dns"            [0.0455]
+SERV    -> "ftp"            [0.0455]
+SERV    -> "smtp"           [0.0455]
+SERV    -> "telnet"         [0.0455]
+SERV    -> "ping"           [0.0455]
+SERV    -> "ntp"            [0.0455]
+SERV    -> "snmp"           [0.0455]
+SERV    -> "rdp"            [0.0455]
+SERV    -> "mysql"          [0.0455]
+SERV    -> "postgresql"     [0.0455]
+SERV    -> "smb"            [0.0455]
+SERV    -> "dhcp"           [0.0455]
+SERV    -> "web"            [0.0455]
+
+NPUERTO -> "puerto"         [0.75]
+NPUERTO -> "puertos"        [0.25]
+
+NPROTO  -> "protocolo"      [1.0]
+
+PROTO   -> "tcp"            [0.3334]
+PROTO   -> "udp"            [0.3333]
+PROTO   -> "icmp"           [0.3333]
+
+ADJ     -> "entrante"       [0.3333]
+ADJ     -> "saliente"       [0.3333]
+ADJ     -> "entrantes"      [0.1667]
+ADJ     -> "salientes"      [0.1667]
+
+NHOST   -> "servidor"       [0.25]
+NHOST   -> "host"           [0.25]
+NHOST   -> "equipo"         [0.125]
+NHOST   -> "maquina"        [0.125]
+NHOST   -> "ip"             [0.125]
+NHOST   -> "direccion"      [0.125]
+
+NRED    -> "red"            [0.6]
+NRED    -> "subred"         [0.2]
+NRED    -> "segmento"       [0.2]
+
+# Nombres de objetos (redes y equipos con nombre)
+NOMBRE  -> "invitados"      [0.1819]
+NOMBRE  -> "dmz"            [0.0909]
+NOMBRE  -> "oficina"        [0.0909]
+NOMBRE  -> "web"            [0.0909]
+NOMBRE  -> "administracion" [0.0909]
+NOMBRE  -> "servidores"     [0.0909]
+NOMBRE  -> "laboratorio"    [0.0909]
+NOMBRE  -> "wifi"           [0.0909]
+NOMBRE  -> "vpn"            [0.0909]
+NOMBRE  -> "produccion"     [0.0909]
+
+NLUGAR  -> "origen"         [0.25]
+NLUGAR  -> "destino"        [0.25]
+NLUGAR  -> "lugar"          [0.25]
+NLUGAR  -> "sitio"          [0.25]
+
+NIFAZ   -> "interfaz"       [1.0]
+
+NREGLA  -> "regla"          [0.5]
+NREGLA  -> "reglas"         [0.5]
+
+NCADENA -> "cadena"         [1.0]
+
+CADENA  -> "input"          [0.1665]
+CADENA  -> "output"         [0.1667]
+CADENA  -> "forward"        [0.1667]
+CADENA  -> "entrada"        [0.1667]
+CADENA  -> "salida"         [0.1667]
+CADENA  -> "reenvio"        [0.1667]
+
+NTIEMPO -> "segundo"        [0.25]
+NTIEMPO -> "minuto"         [0.25]
+NTIEMPO -> "hora"           [0.25]
+NTIEMPO -> "dia"            [0.25]
+
+PORIG   -> "desde"          [0.6]
+PORIG   -> "de"             [0.4]
+
+PDEST   -> "hacia"          [0.4]
+PDEST   -> "a"              [0.4]
+PDEST   -> "para"           [0.2]
+
+PPUERTO -> "por"            [1.0]
+
+PREP    -> "de"             [1.0]
+
+PEN     -> "en"             [1.0]
+
+CONJ    -> "y"              [1.0]
+
+ANY     -> "cualquiera"     [1.0]
+
+CUALQ   -> "cualquier"      [1.0]
+
+CUANT   -> "todo"           [0.25]
+CUANT   -> "toda"           [0.25]
+CUANT   -> "todos"          [0.25]
+CUANT   -> "todas"          [0.25]
+
+# Terminales especiales del tokenizador (C1): las direcciones, números, rangos e interfaces
+# nunca van literales en la gramática
+DIR     -> "<IP>"           [0.5]
+DIR     -> "<CIDR>"         [0.5]
+
+NUMERO  -> "<NUM>"          [1.0]
+
+RANGO   -> "<RANGO>"        [1.0]
+
+IFAZ    -> "<IFAZ>"         [1.0]

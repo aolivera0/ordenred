@@ -49,6 +49,10 @@ class EscenarioPendiente(RuntimeError):
     """El escenario todavía depende de código o datos de otro rol."""
 
 
+class ContratoIncumplido(RuntimeError):
+    """El módulo del escenario existe pero no cumple el contrato de PROTOCOLOS.md (es un error, no un pendiente)."""
+
+
 @dataclass
 class Tabla:
     por: list[str]  # columnas que definen el grupo
@@ -136,9 +140,17 @@ def _desde_modulo(nombre: str, dueno: str) -> Callable[[int, dict], list[dict]]:
     def correr_modulo(semilla: int, opciones: dict) -> list[dict]:
         if not (RAIZ / "experimentos" / f"{nombre}.py").is_file():
             raise EscenarioPendiente(f"falta experimentos/{nombre}.py ({dueno}); contrato en PROTOCOLOS.md")
+        modulo = _cargar_modulo(nombre)
+        if not callable(getattr(modulo, "correr", None)):
+            raise ContratoIncumplido(f"experimentos/{nombre}.py no define correr(semilla, opciones); "
+                                     "ver «Contrato de un escenario» en PROTOCOLOS.md")
         try:
-            return _cargar_modulo(nombre).correr(semilla, opciones)
-        except (FileNotFoundError, NotImplementedError, RuntimeError) as e:
+            return modulo.correr(semilla, opciones)
+        except (FileNotFoundError, NotImplementedError) as e:
+            raise EscenarioPendiente(f"{type(e).__name__}: {e}") from e
+        except RuntimeError as e:
+            if isinstance(e, (EscenarioPendiente, ContratoIncumplido)):
+                raise
             raise EscenarioPendiente(f"{type(e).__name__}: {e}") from e
 
     return correr_modulo
@@ -215,7 +227,23 @@ def correr(clave: str, semillas: list[int], opciones: dict | None = None) -> lis
     if not semillas:
         raise ValueError("se necesita al menos una semilla")
     usadas = semillas if esc.usa_semillas else semillas[:1]
-    return [fila for s in usadas for fila in esc.correr(s, opciones)]
+    filas = [fila for s in usadas for fila in esc.correr(s, opciones)]
+    _verificar_filas(esc, filas)
+    return filas
+
+
+def _verificar_filas(esc: Escenario, filas: list[dict]) -> None:
+    """Cada fila debe nombrar una tabla del escenario y traer sus columnas de grupo y sus métricas."""
+    if not filas:
+        raise ContratoIncumplido(f"{esc.clave}: correr no devolvió ninguna fila")
+    for f in filas:
+        tabla = esc.tablas.get(f.get("tabla"))
+        if tabla is None:
+            raise ContratoIncumplido(f"{esc.clave}: tabla desconocida {f.get('tabla')!r}; "
+                                     f"se esperaba una de {sorted(esc.tablas)}")
+        faltan = [c for c in (*tabla.por, *tabla.metricas) if c not in f]
+        if faltan:
+            raise ContratoIncumplido(f"{esc.clave}.{f['tabla']}: faltan las columnas {faltan}")
 
 
 def resumir(clave: str, filas: list[dict], confianza: float = 0.95) -> dict[str, list[dict]]:
@@ -329,8 +357,11 @@ def _estado(esc: Escenario) -> str:
     modulos = {"E2": "e2_ruido", "E3": "e3_ambiguedad", "E5": "e5_escalabilidad"}
     if esc.correr is None:
         return "pendiente"
-    if esc.clave in modulos and not (RAIZ / "experimentos" / f"{modulos[esc.clave]}.py").is_file():
-        return "pendiente"
+    if esc.clave in modulos:
+        if not (RAIZ / "experimentos" / f"{modulos[esc.clave]}.py").is_file():
+            return "pendiente"
+        if not callable(getattr(_cargar_modulo(modulos[esc.clave]), "correr", None)):
+            return "sin contrato"
     return "listo"
 
 
@@ -363,13 +394,17 @@ def main(argv: list[str] | None = None) -> int:
         opciones["epocas_rl"] = args.epocas_rl
     semillas = list(range(args.semillas))
     salida = Path(args.salida)
-    pendientes = 0
+    pendientes = errores = 0
     for clave in claves:
         try:
             filas = correr(clave, semillas, opciones)
         except EscenarioPendiente as e:
             print(f"{clave}: pendiente · {e}", file=sys.stderr)
             pendientes += 1
+            continue
+        except ContratoIncumplido as e:
+            print(f"{clave}: ERROR de contrato · {e}", file=sys.stderr)
+            errores += 1
             continue
         resumen = resumir(clave, filas)
         rutas = guardar(clave, filas, resumen, salida)
@@ -380,6 +415,8 @@ def main(argv: list[str] | None = None) -> int:
 
             for r in figuras.generar(clave, salida, Path(args.dir_figuras)):
                 print(f"  figura: {r}")
+    if errores:
+        return 1
     if pendientes == len(claves):
         return 2
     return 0

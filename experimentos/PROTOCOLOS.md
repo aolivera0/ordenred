@@ -205,12 +205,12 @@ Ya implementado por el rol 4 (`experimentos/e4_clasificacion_etiquetado.py`). Su
 
 ---
 
-## Pendientes y quién los desbloquea (1-dic-2026)
+## Pendientes y quién los desbloquea (5-dic-2026)
 
 | Escenario | Estado | Falta |
 |---|---|---|
 | E1 | runner + métricas + figura listos | `Pipeline.traducir` (rol 6); `test.jsonl` y `humano.jsonl` (rol 5) |
-| E2 | protocolo + figuras listos | `e2_ruido.py`, `ModeloNGramas`, `Corrector` (rol 3); ruido (rol 5) |
-| E3 | protocolo + figura listos | `e3_ambiguedad.py` (rol 1); `reglas.pcfg` y corpus con `ambigua` (roles 1 y 5) |
-| E4 | corre con `--fixtures` | `tokenizar` (rol 5) y `train`/`dev.jsonl` (rol 5) |
-| E5 | protocolo + figura listos | `e5_escalabilidad.py` (rol 1); `reglas.pcfg` (rol 1) |
+| E2 | protocolo + figuras listos | `e2_ruido.py`, `ModeloNGramas`, `Corrector` (rol 3) |
+| E3 | **corre con `--fixtures`** (`e3_ambiguedad.py`, `reglas.pcfg`) | `train.jsonl` y `test.jsonl` con `ambigua` (generador del rol 5) |
+| E4 | corre con `--fixtures`; `tokenizar` ya está | `train.jsonl` y `dev.jsonl` (generador del rol 5) |
+| E5 | **corre completo** con `reglas.pcfg` | nada; congelar la máquina de medición |
