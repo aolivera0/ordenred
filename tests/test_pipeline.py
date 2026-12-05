@@ -139,15 +139,16 @@ class TestDegradacion(ConModelos):
 
     def test_estricto_por_omision_propaga_el_stub(self):
         self.assertTrue(CONFIG_POR_OMISION["estricto"])
-        with self.assertRaises(NotImplementedError):  # tokenizar (rol 5) aún es stub
+        # El tokenizador (rol 5) ya está en main; el siguiente archivo que falta es
+        # gramatica/reglas.pcfg (rol 1), que el corrector pide al cargarse.
+        with self.assertRaises(FileNotFoundError) as ctx:
             Pipeline().traducir("bloquea ssh")
+        self.assertIn("reglas.pcfg", str(ctx.exception))
 
     def test_no_estricto_anota_la_etapa_pendiente(self):
         r = Pipeline({"estricto": False}).traducir("bloquea ssh")
-        self.assertEqual(r.tokens, [])
-        self.assertEqual(len(r.advertencias), 1)
-        self.assertIn("tokenizar", r.advertencias[0])
-        self.assertIn("rol 5", r.advertencias[0])
+        self.assertEqual([t.texto for t in r.tokens], ["bloquea", "ssh"])
+        self.assertTrue(any("rol 1" in a or "rol 3" in a for a in r.advertencias))
 
     def test_semantica_pendiente_conserva_los_arboles(self):
         comp = componentes_dobles()

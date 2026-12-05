@@ -99,7 +99,9 @@ class TestCLI(unittest.TestCase):
         out = io.StringIO()
         codigo = cli.main(["traducir", "bloquea ssh"], salida=out)
         self.assertEqual(codigo, 1)
-        self.assertIn("rol 5", out.getvalue())
+        texto = out.getvalue()
+        self.assertIn("bloquea", texto)
+        self.assertTrue("rol 1" in texto or "rol 3" in texto)
 
 
 if __name__ == "__main__":
