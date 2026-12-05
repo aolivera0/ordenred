@@ -23,7 +23,7 @@ Tiempo objetivo: el de la tabla de abajo. Si no cabe en ese tiempo, los números
 
 | # | Ejercicio | Prepara | Archivo | Tiempo | Estado |
 |---|---|---|---|---|---|
-| 1 | Tokenizar una orden y marcar `<UNK>` | 5 | `05_tokenizacion.md` | 2 min | ☐ |
+| 1 | Tokenizar una orden y marcar `<UNK>` | 5 | `05_tokenizacion.md` | 2 min | ✔ |
 | 2 | Bigramas + Laplace + interpolación | 3 | `03_ngramas.md` | 8 min | ☐ |
 | 3 | Corrección por canal ruidoso | 3 | `03_corrector.md` | 5 min | ☐ |
 | 4 | Naive Bayes con tabla de conteos | 4 | `04_naive_bayes.md` | 5 min | ☐ |

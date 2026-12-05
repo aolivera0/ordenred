@@ -1,3 +1,137 @@
-% Descripción. Autor: rol 5 (aportan 2 y 7). Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
-\subsection{Descripción}\label{sec:problema-desc}
-\pendiente{Rol 5: el problema (configurar \emph{firewalls} a partir de órdenes en español), por qué es un problema de PLN y no de expresiones regulares (variación, ambigüedad, ruido, vocabulario abierto), el alcance (acciones, protocolos, objetos con nombre), el corpus sintético y el conjunto humano, y por qué el enfoque probabilístico del capítulo 24 es adecuado. Incluir la tabla de cobertura del capítulo (PLAN.md §3) mostrando que $\geq 50$\,\% de la solución son técnicas del capítulo implementadas desde cero. ≈ 3 págs.}
+% Descripción y justificación del problema. Autor: rol 5 (aportan 2 y 7). Mantenga la etiqueta \label.
+\subsection{Descripción y justificación del problema}\label{sec:problema-desc}
+
+\subsubsection{Contexto y motivación}
+
+En la administración diaria de redes y servidores, la definición de políticas de filtrado de paquetes se
+expresa casi siempre mediante herramientas de línea de comandos con sintaxis rígida y dependiente de la
+plataforma, como \codigo{iptables} en sistemas Linux o las listas de control de acceso (\emph{Access Control
+Lists}, ACL) extendidas en equipos Cisco IOS. Un administrador formula mentalmente una política en lenguaje
+natural ---por ejemplo, \emph{«bloquea el SSH desde la red de invitados hacia el servidor web»}--- y luego la
+traduce manualmente a banderas de bajo nivel (\codigo{-s}, \codigo{-d}, \codigo{-p}, \codigo{--dport},
+\codigo{-j DROP}) o a direcciones con máscara \emph{wildcard} (\codigo{192.168.50.0 0.0.0.255}).
+
+Esa traducción manual concentra dos riesgos operativos bien conocidos en computación y comunicaciones:
+(1)~errores de sintaxis o de conversión (como invertir una máscara \emph{wildcard}, omitir el protocolo antes
+de especificar un puerto o confundir puerto de origen y destino), que impiden aplicar la política; y
+(2)~errores semánticos silenciosos (como adjuntar un filtro al extremo equivocado o dejar una regla demasiado
+permisiva), que pueden tumbar un servicio crítico o abrir una brecha de seguridad.
+
+\subsubsection{Por qué es un problema de PLN probabilístico y no de expresiones regulares}
+
+Una primera tentación consiste en resolver la traducción mediante un conjunto fijo de expresiones regulares
+o plantillas rígidas. Ese enfoque falla rápidamente en un entorno realista por cuatro fenómenos propios del
+lenguaje natural:
+
+\begin{enumerate}
+\item \textbf{Variación léxica y sintáctica:} una misma política puede expresarse con verbos distintos
+  (\emph{bloquea}, \emph{deniega}, \emph{cierra}, \emph{prohíbe}), con verbos modales de cortesía
+  (\emph{«quiero bloquear\ldots»}, \emph{«puedes permitir\ldots»}), con nombres simbólicos de red
+  (\emph{«la red de invitados»}) o con direcciones explícitas (\codigo{192.168.50.0/24}), y cambiando el
+  orden de los complementos preposicionales.
+\item \textbf{Ambigüedad estructural:} oraciones frecuentes admiten más de un árbol sintáctico válido.
+  En \emph{«permite http y ssh desde la red de invitados»}, el complemento \emph{«desde la red de invitados»}
+  puede modificar a ambos servicios coordinados o solo a \emph{ssh}; de forma análoga, en
+  \emph{«bloquea el acceso al servidor de la red de invitados»}, la preposición \emph{«de»} puede indicar
+  pertenencia (\codigo{PREP}) o dirección de origen (\codigo{PORIG}). Una expresión regular no puede
+  enumerar ni clasificar probabilísticamente estas lecturas alternativas.
+\item \textbf{Ruido tipográfico:} en consola o en incidentes urgentes es habitual introducir errores de
+  tecleo (\emph{«bloqea el ssh desde 10.0.0.0/8»}), lo que rompe cualquier coincidencia exacta de cadenas.
+\item \textbf{Vocabulario abierto:} pueden aparecer palabras fuera del léxico inicial (\codigo{<UNK>}) que
+  requieren inferir su categoría gramatical a partir del contexto circundante para no abortar el análisis.
+\end{enumerate}
+
+Frente a estas limitaciones, el enfoque probabilístico del capítulo~24 de Russell y Norvig
+\emph{(Artificial Intelligence: A Modern Approach, 4.ª ed. global)} resulta directamente adecuado: los
+modelos de $n$-gramas con suavizado y canal ruidoso absorben los errores tipográficos; los clasificadores
+estadísticos (Naive Bayes y regresión logística) estiman la intención global; los modelos ocultos de Markov
+(HMM) con Viterbi etiquetan palabras desconocidas; las gramáticas libres de contexto probabilísticas (PCFG)
+con CYK probabilístico $k$-best resuelven la ambigüedad estructural y exponen interpretaciones alternativas
+con su probabilidad; y la semántica composicional convierte el árbol elegido en una forma lógica verificable
+antes de emitir la regla de firewall.
+
+\subsubsection{Alcance y límites del sistema}
+
+\textbf{OrdenRed} traduce órdenes en español a reglas de \codigo{iptables} (salida principal) y ACL
+extendidas numeradas de Cisco IOS (salida secundaria). El alcance cubre:
+\begin{itemize}
+\item \textbf{Siete acciones:} \codigo{PERMITIR}, \codigo{BLOQUEAR}, \codigo{RECHAZAR}, \codigo{LIMITAR}
+  (con tasa por unidad de tiempo), \codigo{REDIRIGIR} (DNAT en \codigo{PREROUTING}), \codigo{ELIMINAR}
+  (\codigo{-D}) y \codigo{LISTAR} (\codigo{-L}).
+\item \textbf{Entidades y protocolos:} direcciones IPv4, prefijos CIDR, puertos individuales y rangos
+  (\codigo{1000-2000} o \codigo{1000:2000}), interfaces Linux y Cisco (\codigo{eth0}, \codigo{eth0.100},
+  \codigo{enp3s0}, \codigo{Gi0/1}), cadenas (\codigo{INPUT}, \codigo{OUTPUT}, \codigo{FORWARD}), protocolos
+  (\codigo{tcp}, \codigo{udp}, \codigo{icmp}, \codigo{any}), 16 servicios y 11 redes/equipos con nombre en
+  \codigo{objetos.json}, además de coordinación de servicios (\emph{«http y ssh»}).
+\item \textbf{Límites explícitos:} no se ejecutan comandos sobre el núcleo del sistema operativo (las reglas
+  se generan y muestran para revisión del administrador); no se contempla IPv6, reglas con estado complejo
+  (\codigo{conntrack}) ni la traducción de \codigo{LIMITAR}, \codigo{REDIRIGIR}, \codigo{ELIMINAR} o
+  \codigo{LISTAR} a ACL de Cisco IOS (donde se emite un comentario informativo).
+\end{itemize}
+
+\subsubsection{Cobertura del capítulo 24}
+
+El enunciado exige que al menos el 50\,\% de la solución corresponda a modelos, algoritmos y técnicas del
+capítulo asignado implementados desde cero. Como resume la tabla~\ref{tab:cobertura-cap24}, siete de los
+nueve módulos del sistema (M1--M7) implementan directamente técnicas del capítulo~24 de AIMA en Python
+estándar y NumPy (restringido a arreglos y aritmética básica), mientras que solo M8 y M9 actúan como
+adaptadores de salida e interfaz.
+
+\begin{table}[htbp]\centering\small
+\caption{Cobertura del capítulo 24 de AIMA (4.ª ed. global) en OrdenRed.}\label{tab:cobertura-cap24}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X l l@{}}
+\toprule
+Módulo & Técnica del capítulo 24 implementada desde cero & Sección & Tipo \\
+\midrule
+M1 Tokenizador & Tokenización léxica, normalización y terminales \codigo{<IP>}, \codigo{<CIDR>}, \codigo{<NUM>}, \codigo{<RANGO>}, \codigo{<IFAZ>}, \codigo{<UNK>} & §24.1.1, §24.1.4 & Cap.~24 \\
+M2 Corrector & Modelos de $n$-gramas (palabras y caracteres), suavizado Laplace, \emph{backoff}, interpolación lineal ($\lambda$ en \emph{dev}) y canal ruidoso & §24.1.2--24.1.4 & Cap.~24 \\
+M3 Clasificador & Bolsa de palabras con Naive Bayes multinomial (generativo) y regresión logística \emph{softmax} (discriminativo) & §24.1.1, §24.1.6 & Cap.~24 \\
+M4 Etiquetador & Modelo oculto de Markov (HMM) y decodificación de Viterbi para palabras \codigo{<UNK>} & §24.1.6 & Cap.~24 \\
+M5 Analizador & PCFG en forma normal de Chomsky y algoritmo CYK probabilístico con $k$ mejores árboles & §24.2, §24.3 & Cap.~24 \\
+M6 Aprendizaje & Estimación de probabilidades de la PCFG por conteo (MLE con suavizado aditivo) sobre el \emph{treebank} & §24.3.2 & Cap.~24 \\
+M7 Semántica & Gramática aumentada con interpretación semántica composicional hacia forma lógica & §24.4, §24.4.1--2 & Cap.~24 \\
+M8 Generador & Traducción de forma lógica a \codigo{iptables} y ACL extendida de Cisco IOS & --- & Salida \\
+M9 Interfaz & Integración del \emph{pipeline}, CLI (\codigo{argparse}) y GUI (\codigo{tkinter}) & --- & Interfaz \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Datos: corpus sintético reproducible y generador de ruido}
+
+Para entrenar, validar y evaluar todos los módulos sin depender de descargas externas ni incurrir en
+circularidad, se construyó un generador de corpus sintético (\codigo{datos/generador\_corpus.py}) que sigue
+una estrategia \textbf{de la semántica hacia la superficie}: en cada ejemplo se muestrea primero una
+\codigo{FormaLogica} (o un par coordinado) a partir del dominio de acciones, servicios y objetos de red, y
+solo después se realiza en texto español construyendo simultáneamente su árbol de oro conforme a
+\codigo{gramatica/reglas.pcfg}. Así, las formas lógicas de oro no dependen del intérprete semántico del
+rol~2, lo que permite verificar de manera independiente que \codigo{Interprete.interpretar} coincide en el
+100\,\% de los árboles generados.
+
+Cada registro cumple el contrato C5 (verificado automáticamente por \codigo{ordenred.corpus.validar\_registro})
+e incluye el texto limpio, una versión con ruido tipográfico al 10\,\% producida por \codigo{datos/ruido.py}
+(sustitución por tecla vecina en teclado QWERTY español, omisión, inserción y transposición, protegiendo IP,
+CIDR, números, rangos e interfaces), la intención, los tokens, las etiquetas preterminales, el árbol en
+notación de corchetes, las formas lógicas, las reglas \codigo{iptables} y ACL de oro, y el indicador booleano
+\codigo{ambigua} (verificado con \codigo{ParserCYK} a $k = 2$).
+
+Con la semilla fija \codigo{2026} se generaron \textbf{5\,000 registros} divididos de manera estratificada
+por intención en tres particiones disjuntas: \codigo{train.jsonl} (3\,500; 70\,\%), \codigo{dev.jsonl}
+(750; 15\,\%) y \codigo{test.jsonl} (750; 15\,\%). La tabla~\ref{tab:corpus-resumen} resume sus estadísticas:
+el 85{,}1\,\% de las órdenes de entrenamiento y el 84{,}0\,\% de las de prueba son estructuralmente ambiguas
+(insumo directo para E3), el 9{,}1\,\% (457 registros) incluye coordinación de servicios, y la longitud
+media es de 8{,}95 tokens (mínimo~2, máximo~25).
+
+\begin{table}[htbp]\centering\small
+\caption{Resumen del corpus sintético congelado (semilla 2026, $N = 5\,000$).}\label{tab:corpus-resumen}
+\begin{tabularx}{\linewidth}{@{}l r r r r >{\raggedright\arraybackslash}X@{}}
+\toprule
+Partición & Órdenes & Ambiguas & Long.\ mín./med./máx. & Errores C5 & Uso en el sistema \\
+\midrule
+\codigo{train.jsonl} & 3\,500 & 2\,980 (85{,}1\,\%) & 2 / 8{,}91 / 25 & 0 & Entrenamiento de M2, M3, M4 y M6 \\
+\codigo{dev.jsonl}   &    750 &    646 (86{,}1\,\%) & 2 / 9{,}21 / 23 & 0 & Ajuste de hiperparámetros ($\lambda$, validación) \\
+\codigo{test.jsonl}  &    750 &    630 (84{,}0\,\%) & 2 / 8{,}85 / 23 & 0 & Evaluación final en E1--E5 (nunca entrenado) \\
+\midrule
+\textbf{Total} & \textbf{5\,000} & \textbf{4\,256 (85{,}1\,\%)} & \textbf{2 / 8{,}95 / 25} & \textbf{0} & Distribución de acciones: BLOQUEAR 1\,238, PERMITIR 1\,215, RECHAZAR 672, REDIRIGIR 534, LIMITAR 514, ELIMINAR 418, LISTAR 409 \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -140,11 +140,11 @@ class TestDegradacion(ConModelos):
 
     def test_estricto_por_omision_propaga_el_stub(self):
         self.assertTrue(CONFIG_POR_OMISION["estricto"])
-        # Gramática (rol 1), semántica (rol 2) y tokenizador (rol 5) ya están en main.
-        # El siguiente archivo que falta es datos/train.jsonl, que el corrector pide al cargarse.
-        with self.assertRaises(FileNotFoundError) as ctx:
+        # Gramática (rol 1), semántica (rol 2) y datos (rol 5) ya están en main.
+        # El siguiente stub pendiente es el modelo de n-gramas / corrector (rol 3).
+        with self.assertRaises(NotImplementedError) as ctx:
             Pipeline().traducir("bloquea ssh")
-        self.assertIn("train.jsonl", str(ctx.exception))
+        self.assertIn("Rol 3", str(ctx.exception))
 
     def test_no_estricto_anota_la_etapa_pendiente(self):
         r = Pipeline({"estricto": False}).traducir("bloquea ssh")
