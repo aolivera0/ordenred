@@ -79,7 +79,7 @@ La interpolación asigna $16{,}2\times$ más probabilidad que Laplace (y reduce 
 ## 3. Verificación con el código
 
 ```bash
-PYTHONPATH=src python -c '
+PYTHONPATH=src python3 -c '
 import math
 from ordenred.ngramas import ModeloNGramas
 

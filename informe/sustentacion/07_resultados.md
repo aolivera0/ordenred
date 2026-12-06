@@ -4,7 +4,7 @@ Prepara: rol 7. Tiempo objetivo: 3 minutos por parte.
 
 ## Parte A · Intervalo t de cinco semillas
 
-**Enunciado.** La exactitud de la intención con el 50 % de `train` salió, en las semillas 0–4:
+**Enunciado.** (Números de práctica, no son resultados del proyecto.) La exactitud de la intención con el 50 % de `train` salió, en las semillas 0–4:
 
 | semilla | 0 | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Salida: media 0,834; ic_inf 0,8041; ic_sup 0,8639.
 
 ## Parte B · Intervalo de Wilson (E1)
 
-**Enunciado.** En E1 el sistema acertó la regla en 45 de 50 órdenes. Dé el intervalo de Wilson del 95 % (z = 1,96).
+**Enunciado.** (Números de práctica.) Un sistema acertó la regla en 45 de 50 órdenes. Dé el intervalo de Wilson del 95 % (z = 1,96).
 
 **Solución.**
 
@@ -65,14 +65,26 @@ Note que **no** está centrado en 0,9: Wilson tira el centro hacia 0,5.
 - Código: `e.intervalo_wilson(45, 50)` da (0,7864; 0,9565).
 - Prueba: `tests/test_estadistica.py`.
 
-## Parte C · Pendiente de E5 con dos puntos
+## Parte C · Pendiente de E5 con dos puntos (datos reales)
 
-**Enunciado.** El CYK tarda 1,0 ms con n = 8 y 7,6 ms con n = 16, con la misma gramática. ¿Qué exponente sugiere? ¿Es consistente con O(n³)?
+**Enunciado.** En E5, con la gramática base (38 reglas binarias), el CYK tardó en promedio 0,204 ms con n = 8 palabras y 0,783 ms con n = 16 (5 semillas, `experimentos/resultados/e5_tiempos_resumen.csv`). ¿Qué exponente sugiere? ¿Es consistente con O(n³)?
 
 **Solución.**
-- Pendiente log-log: b = ln(7,6/1,0) / ln(16/8) = 2,028 / 0,693 ≈ **2,93**.
-- Es consistente con O(n³): si el tiempo fuera exactamente c·n³, duplicar n multiplicaría el tiempo por 2³ = 8, y aquí se multiplicó por 7,6.
-- Con n pequeño la pendiente sale algo menor que 3, porque pesan los costos fijos: tokenizar, crear la tabla y las reglas léxicas, que son O(n).
+- Si t = c·nᵇ, entonces b = ln(t₂/t₁) / ln(n₂/n₁).
+- b = ln(0,783/0,204) / ln(16/8) = ln 3,84 / ln 2 = 1,345 / 0,693 ≈ **1,94**.
+- Con O(n³) puro, duplicar n multiplicaría el tiempo por 2³ = 8. Aquí se multiplicó por 3,84: crece **más despacio** que n³.
+- Por qué: O(n³·|G|) es una cota de **peor caso**. Supone que cada celda tiene todos los no terminales. En una orden real la mayoría de los tramos no son constituyentes («ssh desde» no es nada), así que muchas celdas quedan vacías y el código solo recorre lo que hay.
+- En el informe, el ajuste con todas las longitudes da pendientes de 1,81 a 2,32 según |G|. Entre n = 16 y 32 sale 2,29: la pendiente sube con n porque se llenan más celdas.
+
+**Verificación.** `grep '^8,38\|^16,38' experimentos/resultados/e5_tiempos_resumen.csv` y la figura 16 del informe (E5).
+
+## Parte D · Explicar una figura real
+
+**Enunciado.** Explique en un minuto la figura de E4 (curvas de aprendizaje) y la de E3 (PCFG aprendida contra uniforme).
+
+**Solución (guion).**
+- **E4.** Eje x: fracción de `train` (10 % a 100 %, escala logarítmica); eje y: exactitud de la intención en `dev`, con IC *t* de 5 semillas. La regresión logística le gana a Naive Bayes con todos los tamaños: 95,2 % contra 88,3 % con el 10 %, y 99,5 % contra 98,9 % con todo. Se esperaba lo contrario con pocos datos (hipótesis H4a), pero no se cumplió: el vocabulario es pequeño (135 palabras) y ya con 350 órdenes cada palabra se vio varias veces, mientras que el supuesto de independencia de Naive Bayes es claramente falso en órdenes con plantillas.
+- **E3.** Para las órdenes ambiguas de `test`: con la PCFG aprendida, la lectura correcta queda primera en el 100 %; con una PCFG uniforme, en el 84 %. Los 99 errores de la uniforme son todos la ambigüedad léxica de «de» (origen o pertenencia), no de adjunción. Advertencia honesta: el 100 % se debe en parte a que `train` y `test` siguen la misma convención del generador.
 
 ## Preguntas probables
 
@@ -87,7 +99,8 @@ Note que **no** está centrado en 0,9: Wilson tira el centro hacia 0,5.
 - **¿Qué significa el IC del 95 %?**
   - Si se repitiera el experimento muchas veces, el 95 % de los intervalos construidos así contendría la media verdadera.
   - **No** significa que haya un 95 % de probabilidad de que la media esté en *este* intervalo.
-- **Figura E4 (curvas de aprendizaje): ¿por qué NB va mejor con poco entrenamiento?**
-  - NB es generativo: estima cada P(palabra | intención) por separado con conteos y suavizado, y converge con pocos ejemplos (§24.1.6).
-  - La regresión logística ajusta todos los pesos juntos. Necesita más datos, pero no supone independencia, así que con suficientes datos alcanza o supera a NB.
+- **Figura E4: ¿no debería Naive Bayes ganar con poco entrenamiento?**
+  - Es lo que dice la teoría (§24.1.6): el modelo generativo converge con menos datos. Esa fue la hipótesis H4a, y **no se cumplió**.
+  - La ventaja de Naive Bayes aparece cuando hay pocos ejemplos por parámetro. Con un vocabulario cerrado de 135 palabras, 350 órdenes ya bastan para la regresión logística, que no supone independencia.
+  - Una hipótesis rechazada también es un resultado: se reporta y se explica.
 - **Figura E5: ¿por qué escala log-log?** Porque una ley de potencia t = c·nᵇ se vuelve una recta, log t = log c + b·log n, y su pendiente es el exponente b.

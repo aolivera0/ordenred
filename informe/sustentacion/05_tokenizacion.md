@@ -48,20 +48,20 @@ Sabiendo que el léxico de `gramatica/reglas.pcfg` contiene las palabras habitua
 | 13 | `en` | `en` | `PALABRA` | `en` | Sí |
 | 14 | `Gi0/1` | `gi0/1` | `IFAZ` | `<IFAZ>` | Sí |
 
-5. **Posición `<UNK>`:** la posición **5 (`proxy`)** queda fuera del léxico. En la etapa 4 del *pipeline*, el **HMM con algoritmo de Viterbi (M4)** propone su categoría preterminal más probable según el contexto (`el ___ <IP>` → típicamente `NHOST`) y la entrega en `etiquetas_unk = {5: "NHOST"}` al analizador CYK (M5).
+5. **Posición `<UNK>`:** la posición **5 (`proxy`)** queda fuera del léxico. En la etapa 4 del *pipeline*, el **HMM con algoritmo de Viterbi (M4)** propone su categoría preterminal más probable según el contexto (`el ___ <IP>`) y la entrega en `etiquetas_unk = {5: "NHOST"}` al analizador CYK (M5). Con los modelos entrenados, el *pipeline* completo da `Etiquetas del HMM: proxy -> NHOST` y la regla `iptables -A INPUT -s 192.168.50.0/24 -d 10.0.0.5 -p tcp --dport 8080 -i gi0/1 -j DROP` (verifíquelo con `python3 -m ordenred.cli traducir "..."`).
 
 ---
 
 ## 3. Verificación con el código
 
 ```bash
-PYTHONPATH=src python -c '
+PYTHONPATH=src python3 -c '
 from ordenred.pcfg import PCFG
 from ordenred.tokenizador import tokenizar
 orden = "¡Bloqueá el tráfico al proxy 10.0.0.5 desde 192.168.50.0/24 por el puerto 8080 en Gi0/1!"
 lexico = {r.der[0].strip("\"") for r in PCFG.desde_archivo("src/ordenred/gramatica/reglas.pcfg").reglas if r.es_lexica}
 for i, t in enumerate(tokenizar(orden)):
-    print(f"{i:2d}  texto={t.texto:16s} forma={t.forma:16s} tipo={t.tipo:7s} terminal={t.terminal:16s} -> {t.terminal if t.terminal in lexico else \"<UNK>\"}")
+    print(f"{i:2d}  texto={t.texto:16s} forma={t.forma:16s} tipo={t.tipo:7s} terminal={t.terminal:16s} -> {t.terminal if t.terminal in lexico else "<UNK>"}")
 '
 ```
 

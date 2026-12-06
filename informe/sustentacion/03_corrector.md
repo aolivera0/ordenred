@@ -69,7 +69,7 @@ Como $-6{,}8100 > -11{,}0405$, el corrector elige **$\hat{w} = \text{bloquea}$**
 ## 3. Verificación con el código
 
 ```bash
-PYTHONPATH=src python -c '
+PYTHONPATH=src python3 -c '
 from ordenred.ngramas import ModeloNGramas
 from ordenred.corrector import Corrector, distancia_damerau_levenshtein, logprob_edicion
 from ordenred.tokenizador import tokenizar
@@ -115,5 +115,7 @@ bloquear dist= 2 ctx= -3.7197 err= -7.3209 total= -11.0405
    Porque en tecleo rápido uno de los errores más frecuentes es invertir dos letras adyacentes (*transposición*, como `blqouea` o `por` $\to$ `pro`). Levenshtein estándar la cuenta como 2 ediciones (omisión + inserción), mientras que Damerau-Levenshtein la modela como 1 sola operación con su propia probabilidad de canal.
 2. **¿Qué ocurre si una palabra tiene 0 candidatos a distancia $\le 2$ en el vocabulario (por ejemplo `proxy`)?**  
    El corrector la puntúa con el modelo de $n$-gramas de caracteres y la deja intacta como palabra desconocida (`<UNK>`), en lugar de forzar una sustitución errónea. Así el HMM (etapa 4) puede inferir su categoría sintáctica por contexto.
-3. **¿Por qué no se corrigen tokens `IP`, `CIDR`, `NUM`, `RANGO` ni `IFAZ`?**  
+3. **¿Puede el corrector cambiar el significado de la orden?**  
+   Sí, y es su riesgo principal. Con el sistema entrenado, `veta ssh desde 10.0.0.0/8` se corrige a `deja ssh desde 10.0.0.0/8` (distancia 2, y `deja` es frecuente) y la orden sale como **PERMITIR**, lo contrario de lo que se quería. El canal ruidoso solo mira la forma de la palabra y el contexto, no el sentido. Por eso las correcciones se muestran siempre y el manual pide revisarlas antes de aplicar la regla.
+4. **¿Por qué no se corrigen tokens `IP`, `CIDR`, `NUM`, `RANGO` ni `IFAZ`?**  
    Porque una dirección IP como `10.0.0.5` o un puerto `2222` no pertenecen a un diccionario cerrado; alterarlos introduciría reglas de firewall sobre máquinas o puertos equivocados.
