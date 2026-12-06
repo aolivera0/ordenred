@@ -1,0 +1,13 @@
+condicion,metrica,n,media,desv,ic_inf,ic_sup
+completo,exactitud,5,1.0,0.0,1.0,1.0
+completo,exactitud_conocidas,5,1.0,0.0,1.0,1.0
+completo,exactitud_desconocidas,0,nan,nan,nan,nan
+completo,exactitud_desconocidas_base,0,nan,nan,nan,nan
+completo,exactitud_base_firma,0,nan,nan,nan,nan
+completo,exactitud_retenidas,0,nan,nan,nan,nan
+retenido,exactitud,5,0.97794500723589,0.012703305098667777,0.9621717706366759,0.993718243835104
+retenido,exactitud_conocidas,5,0.9964835681255515,0.006172747551934937,0.9888190897203135,1.0041480465307895
+retenido,exactitud_desconocidas,5,0.6680471945071254,0.0891064370393718,0.5574069396271271,0.7786874493871236
+retenido,exactitud_desconocidas_base,5,0.19083904918731626,0.06598777243619,0.10890440783163653,0.272773690542996
+retenido,exactitud_base_firma,5,0.19083904918731626,0.06598777243619,0.10890440783163653,0.272773690542996
+retenido,exactitud_retenidas,5,0.6680471945071254,0.0891064370393718,0.5574069396271271,0.7786874493871236

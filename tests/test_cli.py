@@ -96,8 +96,10 @@ class TestCLI(unittest.TestCase):
             shutil.rmtree(d)
 
     def test_cli_real_informa_lo_pendiente(self):
+        # Carpeta de modelos vacía: si se usara modelos/ y alguien ya corrió `entrenar`, no faltaría nada.
         out = io.StringIO()
-        codigo = cli.main(["traducir", "bloquea ssh"], salida=out)
+        with tempfile.TemporaryDirectory() as vacia:
+            codigo = cli.main(["traducir", "bloquea ssh", "--modelos", vacia], salida=out)
         texto = out.getvalue()
         self.assertEqual(codigo, 0)
         self.assertIn("bloquea", texto)
