@@ -47,7 +47,10 @@ la sección de \aima. matplotlib solo dibuja las figuras de la sección~\ref{sec
 
 \paragraph{Pruebas.} Desde la raíz del proyecto, \codigo{python3 -m unittest} corre todas las pruebas
 (con Docker: \codigo{docker compose run --rm ordenred}). Las pruebas de la GUI se saltan si no hay
-pantalla; en un servidor Linux se corren con \codigo{xvfb-run python3 -m unittest}. Al 3 de diciembre
-de 2026 hay 208 pruebas, todas en verde, y una saltada: la de integración de punta a punta, que se activa
-sola cuando existen la gramática, el corpus y los modelos entrenados. \pendiente{actualizar el número de
-pruebas en el congelamiento.}
+pantalla o tkinter; en un servidor Linux se corren con \codigo{xvfb-run python3 -m unittest}. Al 6 de
+diciembre de 2026 hay 303 pruebas en 26 archivos, todas en verde. Con los modelos entrenados, la clase
+\codigo{TestIntegracionReal} corre el \emph{pipeline} de punta a punta con la gramática, el corpus y los
+modelos reales. Se salta una sola prueba, que comprobaba que el tokenizador provisional fallara y no aplica
+desde que el rol~5 entregó el real. Las tres pruebas de la GUI se saltan donde falta tkinter: con Python~3.13.5
+de Debian sin \codigo{python3-tk} el resultado es \codigo{OK (skipped=4)}, y con un intérprete que trae
+tkinter (CPython~3.12.15) es \codigo{OK (skipped=1)}.

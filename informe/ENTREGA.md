@@ -34,7 +34,7 @@ No suba documentos de identidad al repositorio. Esta tabla se llena en una copia
   - manuales de usuario y técnico;
   - al menos 3 escenarios.
 - [ ] El resumen tiene como máximo 250 palabras.
-- [ ] La portada trae los 7 integrantes con su código.
+- [ ] La portada trae los 7 integrantes con su rol (sin códigos de estudiante) y la frase de aporte de cada uno, revisada por su dueño.
 - [ ] Las figuras están regeneradas con el código congelado:
   ```
   PYTHONPATH=src python3 experimentos/runner.py todos --semillas 5 --figuras

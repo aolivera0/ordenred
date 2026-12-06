@@ -45,14 +45,19 @@ también los tokens, para que las hojas del árbol conserven la IP y el puerto r
 \paragraph{Gramática (C2).} Texto UTF-8; \codigo{\#} inicia un comentario. Las reglas de cada no terminal
 deben sumar~1 (con tolerancia $10^{-3}$); \codigo{PCFG.desde\_archivo} lo verifica, junto con que todo
 símbolo sin comillas tenga reglas propias. Los terminales especiales se escriben \codigo{\dq{}<IP>\dq{}},
-\codigo{\dq{}<CIDR>\dq{}}, \codigo{\dq{}<NUM>\dq{}}, \codigo{\dq{}<RANGO>\dq{}} e \codigo{\dq{}<IFAZ>\dq{}}. Extracto de la gramática de prueba:
+\codigo{\dq{}<CIDR>\dq{}}, \codigo{\dq{}<NUM>\dq{}}, \codigo{\dq{}<RANGO>\dq{}} e \codigo{\dq{}<IFAZ>\dq{}}. Extracto de
+\codigo{src/ordenred/gramatica/reglas.pcfg}, con las probabilidades iniciales escritas a mano:
 \begin{lstlisting}
-SV      -> VACC SN          [0.6]
+SV      -> VACC SN          [0.5]
 SV      -> SV SP            [0.4]
-SN      -> SERV             [0.15]
-SERV    -> "ssh"            [0.5]
+SV      -> VACC             [0.1]
+SN      -> SERV             [0.1]
+SERV    -> "ssh"            [0.1357]
 DIR     -> "<CIDR>"         [0.5]
 \end{lstlisting}
+La gramática tiene 41 no terminales, 38 reglas binarias, 12 unarias y 153 léxicas. Después de
+\codigo{cli entrenar}, \codigo{modelos/pcfg.pcfg} trae las mismas reglas con las probabilidades reestimadas;
+por ejemplo, \codigo{SV -> SV SP} pasa de $0{,}4$ a $0{,}594$.
 
 \paragraph{Objetos de red.} \codigo{gramatica/objetos.json} asocia servicios a protocolo y puerto, y
 nombres de red a una IP o CIDR:
@@ -60,7 +65,13 @@ nombres de red a una IP o CIDR:
 {"servicios": {"ssh": ["tcp", 22], "http": ["tcp", 80], "ping": ["icmp", null]},
  "redes":     {"invitados": "192.168.50.0/24", "servidor web": "10.0.0.10"}}
 \end{lstlisting}
-\pendiente{rol 2: confirmar el formato final de \codigo{objetos.json}.}
+El archivo final trae 16 servicios y 11 redes, y debe tener exactamente las dos claves \codigo{servicios} y
+\codigo{redes}. \codigo{TablaObjetos.desde\_archivo} rechaza con \codigo{ValueError} cualquier otra clave, un
+nombre repetido (sin distinguir mayúsculas), un protocolo distinto de \codigo{tcp}, \codigo{udp} o
+\codigo{icmp}, un puerto fuera de $[0, 65535]$, un puerto en un servicio \codigo{icmp} y una dirección que no
+sea IP ni CIDR. Esa validación se hace a mano, octeto por octeto, sin el módulo \codigo{ipaddress}. Un
+servicio puede tener el mismo nombre que una red (\emph{web}): la categoría del árbol (\codigo{SERV} o
+\codigo{NOMBRE}) decide en qué tabla se busca.
 
 \paragraph{Modelos entrenados.} \codigo{modelos/nb.json}, \codigo{rl.json} y \codigo{hmm.json} son JSON con
 \codigo{\dq{}tipo\dq{}} y \codigo{\dq{}version\dq{}} (formato del rol~4); \codigo{modelos/pcfg.pcfg} es una gramática en el
@@ -126,18 +137,26 @@ esa misma configuración de prueba.
 
 \subsubsection{Cómo extender el sistema}
 
-\paragraph{Agregar una palabra a una categoría existente} (por ejemplo, el verbo «deniega» como
-\codigo{VACC}): agregue la regla léxica \codigo{VACC -> \dq{}deniega\dq{} [p]} en \codigo{reglas.pcfg} y reparta la
+\paragraph{Agregar una palabra a una categoría existente} (por ejemplo, el verbo «veta», que hoy no está en el léxico, como
+\codigo{VACC}): agregue la regla léxica \codigo{VACC -> \dq{}veta\dq{} [p]} en \codigo{reglas.pcfg} y reparta la
 probabilidad para que las reglas de \codigo{VACC} sigan sumando~1. Las palabras van en minúsculas y sin
 tildes, que es la forma que produce el tokenizador. Si el corpus no la contiene, la PCFG aprendida la
-conserva solo con suavizado ($\alpha > 0$). \pendiente{rol 2: si la palabra cambia el significado (otra
-acción), su función semántica en \codigo{semantica.py}.}
+conserva solo con suavizado ($\alpha > 0$). La semántica léxica también tiene que conocerla: un verbo
+de acción se agrega al diccionario \codigo{VERBOS\_ACCION} de \codigo{semantica.py}
+(\codigo{\dq{}veta\dq{}: \dq{}BLOQUEAR\dq{}}). Si no está ahí, el árbol sale bien pero el intérprete responde
+«verbo de acción desconocido». Lo mismo pasa con \codigo{\_CADENA\_LEXICA}, \codigo{\_ADJETIVO\_CADENA} y
+\codigo{\_UNIDAD\_TASA} para las palabras de \codigo{CADENA}, \codigo{ADJ} y \codigo{NTIEMPO}. Las palabras de
+categorías que no aportan rasgos (artículos, nombres comunes como «tráfico») solo necesitan la regla léxica.
 
 \paragraph{Agregar un servicio} (por ejemplo, \emph{smtp}): (1) en \codigo{objetos.json}, \codigo{\dq{}smtp\dq{}:
 [\dq{}tcp\dq{}, 25]}; (2) en \codigo{reglas.pcfg}, \codigo{SERV -> \dq{}smtp\dq{} [p]} y renormalizar \codigo{SERV}; (3)
 regenerar el corpus si se quiere que aparezca en los datos (rol~5); (4) \codigo{cli entrenar}. Una red con
-nombre se agrega igual, en \codigo{\dq{}redes\dq{}} y como regla léxica de su categoría. \pendiente{rol 2: cómo
-resuelve el intérprete los nombres de varias palabras («servidor web»).}
+nombre se agrega en \codigo{\dq{}redes\dq{}} y como regla léxica \codigo{NOMBRE -> \dq{}bodega\dq{} [p]}, renormalizando \codigo{NOMBRE}. Así sirven
+«la red de bodega» (\codigo{NUC -> NRED NOMC}, \codigo{NOMC -> PREP NOMBRE}) y «el servidor bodega»
+(\codigo{NUC -> NHOST NOMBRE}). Un nombre de varias palabras, como «servidor web», no es una sola hoja: el
+intérprete busca primero el compuesto \codigo{\dq{}servidor web\dq{}} en la tabla y, si no existe, solo
+\codigo{\dq{}web\dq{}}. Por eso basta con la clave \codigo{\dq{}servidor web\dq{}} en \codigo{objetos.json} y con
+que \codigo{web} sea un \codigo{NOMBRE}.
 
 \paragraph{Agregar una regla sintáctica} (una construcción nueva): solo se admiten reglas binarias, unarias
 y léxicas. Una regla con tres símbolos a la derecha se parte en dos binarias con un no terminal intermedio.
@@ -215,16 +234,118 @@ con \codigo{lm\_caracteres} y la conserva sin modificar como \codigo{<UNK>}. Nun
 $\ge 90$\,\% a 1 edición y falsos positivos $\le 2$\,\% sobre \codigo{dev.jsonl}).
 \end{sloppypar}
 
-\paragraph{Clasificadores y HMM (rol 4).} \pendiente{rol 4: \codigo{NaiveBayes}, \codigo{RegresionLogistica}
-y \codigo{HMM}: hiperparámetros, persistencia JSON, firmas de palabras desconocidas, \codigo{etiquetas\_unk},
-pruebas.}
+\begin{sloppypar}\hbadness=10000
+\paragraph{Clasificadores y HMM (rol 4).}
+\codigo{clasificadores.py} (M3) define el protocolo \codigo{Clasificador}, con \codigo{entrenar(X, y)} y
+\codigo{predecir(terminales) -> (intención, \{clase: P\})}, y dos implementaciones. \codigo{NaiveBayes(alfa=1.0)}
+es multinomial: guarda los conteos de documentos por clase y de palabras por clase, y calcula los logaritmos
+con suavizado de Laplace sobre el vocabulario de entrenamiento. Las palabras fuera de él se ignoran.
+\codigo{RegresionLogistica(tasa, epocas, l2, semilla)} vectoriza la orden como conteos de palabras más un
+sesgo y entrena la \emph{softmax} con descenso por gradiente por lotes completos en NumPy. El sesgo no se
+regulariza y la pérdida de cada época queda en \codigo{historial\_perdida}. Los valores de la clase
+(\codigo{tasa=0.1}, \codigo{epocas=200}) son para las pruebas: \codigo{entrenamiento.py} usa los de E4,
+\codigo{tasa=0.5} y 1\,000 épocas. En los dos, las probabilidades se normalizan con \emph{log-sum-exp} y los
+empates se rompen por el orden alfabético de las clases, para que el resultado sea determinista.
+\end{sloppypar}
 
-\paragraph{Árbol, PCFG y CYK (rol 1).} \pendiente{rol 1: formato C2, validación, estimación por conteo,
-CYK con $k$ mejores y clausura unaria, pruebas.}
+\begin{sloppypar}\hbadness=10000
+\codigo{hmm.py} (M4) define \codigo{HMM(alfa\_trans=1.0, alfa\_emis=1.0, umbral\_raras=1, usar\_fin=True)}.
+\codigo{entrenar} recibe oraciones de pares (terminal, preterminal) tomadas de los árboles de oro y estima
+por conteo las probabilidades iniciales, de transición, de \codigo{FIN} y de emisión, con suavizado aditivo.
+Una palabra de frecuencia $\le$ \codigo{umbral\_raras} se cuenta como su firma (\codigo{firma(w)}:
+\codigo{<UNK-DIG>}, \codigo{<UNK-}\emph{sufijo}\codigo{>} con el sufijo más largo de la lista \codigo{SUFIJOS}, o
+\codigo{<UNK>}). Los terminales especiales nunca se firman. \codigo{viterbi(palabras)} devuelve las etiquetas
+y su log-probabilidad, y deja las tablas $\delta$ y $\psi$ en los atributos \codigo{delta} y \codigo{psi} para
+inspeccionarlas. \codigo{etiquetas\_unk(palabras, posiciones, permitidas)} decodifica la oración completa y
+devuelve solo las posiciones pedidas, en el formato que espera \codigo{ParserCYK.analizar}. El
+\emph{pipeline} le pasa como \codigo{permitidas} el conjunto \codigo{preterminales\_de\_palabra(pcfg)}: las
+categorías con alguna regla léxica hacia una palabra. Así una palabra escrita nunca recibe \codigo{DIR}, que
+solo produce \codigo{<IP>} o \codigo{<CIDR>}.
+\end{sloppypar}
 
-\paragraph{Semántica, objetos y reglas (rol 2).} \pendiente{rol 2: funciones semánticas por regla,
-coordinación, valores por omisión, \codigo{a\_iptables} y \codigo{a\_acl\_cisco} (máscara \emph{wildcard}),
-pruebas.}
+\paragraph{Persistencia de los modelos.} \codigo{\_persistencia.py} escribe y lee los tres modelos como JSON
+UTF-8 con \codigo{\dq{}tipo\dq{}} (el nombre de la clase) y \codigo{\dq{}version\dq{}: 1}, y nunca escribe
+\codigo{Infinity} ni \codigo{NaN}. Naive Bayes y el HMM guardan conteos enteros y recalculan los logaritmos al
+cargar; la regresión logística guarda el vocabulario, las clases y la matriz $W$. Un archivo de otro tipo, de
+otra versión o con campos faltantes da \codigo{ValueError}. Las pruebas están en
+\codigo{tests/test\_clasificadores.py}, \codigo{tests/test\_hmm.py} y \codigo{tests/test\_e4.py}. Incluyen la ida
+y vuelta por JSON, la comparación de Viterbi con la enumeración exhaustiva en secuencias cortas y la
+restricción por posición de \codigo{etiquetas\_unk}.
+
+\begin{sloppypar}\hbadness=10000
+\paragraph{Árbol, PCFG y CYK (rol 1).}
+\codigo{arbol.py} (C3) define \codigo{Arbol(etiqueta, hijos, token, logprob)}. Un preterminal no tiene hijos y
+lleva el \codigo{Token} de su hoja. \codigo{a\_corchetes} y \codigo{desde\_corchetes(s,\allowbreak{} tokens=None)} pasan
+de árbol a texto entre paréntesis y viceversa, que es el formato del corpus. Si se pasan los tokens, las hojas
+recuperan su terminal (\codigo{<CIDR>}) y su valor real (\codigo{10.0.0.0/8}). \codigo{reglas(a)} enumera las
+reglas que usa un árbol, y es lo que se cuenta al estimar la PCFG.
+\end{sloppypar}
+
+\begin{sloppypar}\hbadness=10000
+\codigo{pcfg.py} (M5) lee la gramática con \codigo{PCFG.desde\_archivo}. Cada línea debe tener la forma
+\codigo{A -> der [p]} con $0 < p \le 1$ y ser binaria, unaria o léxica. Una regla repetida, una suma por no
+terminal que se aleje de 1 más de $10^{-3}$, un símbolo sin reglas propias (casi siempre un terminal sin
+comillas) o la falta del símbolo inicial \codigo{S} dan \codigo{ValueError} con el número de línea. Las reglas se
+indexan por su lado derecho (\codigo{indice\_binario[(B, C)]}, \codigo{indice\_unario[B]},
+\codigo{indice\_lexico[w]}), así que el CYK encuentra en $O(1)$ qué reglas producen un par de categorías.
+\codigo{estimar\_desde\_treebank(arboles, suavizado)} es M6, la estimación de máxima verosimilitud de
+§24.3.2 con suavizado aditivo opcional: $\prob(A \to \beta) = (\#(A \to \beta) + \alpha)/(\#A + \alpha|R_A|)$.
+Con $\alpha > 0$, las reglas que no aparecen en el \emph{treebank} conservan algo de probabilidad, y los no
+terminales que no aparecen conservan la suya. \codigo{entrenamiento.py} usa $\alpha = 1$ y \codigo{guardar}
+escribe el resultado en el formato C2.
+\end{sloppypar}
+
+\begin{sloppypar}\hbadness=10000
+\codigo{cyk.py} (M5) implementa \codigo{ParserCYK(pcfg).analizar(terminales, k=1, etiquetas\_unk=None,
+tokens=None)}, el CYK probabilístico de la figura 24.5 de \aima\ en log-probabilidades. La tabla es una matriz
+$n \times n$ de diccionarios: cada celda guarda, para cada no terminal, sus $k$ mejores derivaciones, ordenadas
+y con punteros a las de sus hijos. Después de llenar una celda se aplica la \textbf{clausura unaria}: se
+propagan las reglas $A \to B$ dentro de la celda, cada par (regla, derivación) una sola vez, para que el
+ciclo termine aunque haya cadenas unarias. En una posición de \codigo{etiquetas\_unk} se ignora el léxico y se
+pone la etiqueta del HMM con $\log \prob = 0$. La función devuelve hasta $k$ árboles con raíz \codigo{S},
+ordenados de mayor a menor probabilidad, o una lista vacía si la orden no tiene análisis. Con
+\codigo{tokens}, las hojas llevan los tokens originales, de modo que la semántica ve la IP y el puerto
+escritos. Las pruebas están en \codigo{tests/test\_arbol.py}, \codigo{test\_pcfg.py}, \codigo{test\_cyk.py},
+\codigo{test\_gramatica.py} y \codigo{test\_e3\_e5.py}. Comparan los árboles y probabilidades del CYK con los
+esperados para la mini gramática (\codigo{tests/fixtures/mini\_cyk\_esperado.json}), revisan el orden de los
+$k$ mejores árboles para cada $k$, la estimación por máxima verosimilitud con y sin suavizado, y dos errores ya
+corregidos de la clausura unaria (un ciclo infinito y punteros desactualizados).
+\end{sloppypar}
+
+\begin{sloppypar}\hbadness=10000
+\paragraph{Semántica, objetos y reglas (rol 2).}
+\codigo{objetos.py} carga la tabla de objetos descrita arriba: \codigo{servicio(nombre)} da
+\codigo{(protocolo, puerto)} y \codigo{red(nombre)} da la IP o el CIDR, o \codigo{None} si no existen.
+\codigo{validar\_direccion} comprueba una IP o un CIDR y la usan también la semántica y el generador.
+\codigo{semantica.py} (M7) define \codigo{FormaLogica} (C4), con \codigo{a\_logica()} para escribirla como
+conjunción de predicados y \codigo{a\_dict}/\codigo{desde\_dict} para el corpus, y el
+\codigo{Interprete(objetos)}. \codigo{interpretar(arbol) -> list[FormaLogica]} recorre el árbol de abajo
+hacia arriba. En las hojas, \codigo{\_hoja} aplica la función léxica de cada preterminal (los diccionarios
+\codigo{VERBOS\_ACCION}, \codigo{\_CADENA\_LEXICA} y la tabla de objetos). En los nodos binarios,
+\codigo{\_fundir} aplica la función de la regla: las preposiciones asignan papeles (\codigo{\_aplicar\_rol}),
+\codigo{NOMC} y \codigo{NHOST NOMBRE} resuelven nombres de red, \codigo{LIM} arma la tasa y el resto unifica
+rasgos. La tabla completa regla $\to$ función semántica está en el \emph{docstring} de \codigo{interpretar}.
+La coordinación \codigo{SN -> SN SNC} concatena las alternativas en lugar de unificarlas, y un complemento
+posterior se combina con cada una. \codigo{\_cerrar} aplica los valores por omisión
+(§\ref{sec:marco-semantica}) y comprueba las restricciones de cada acción. Una contradicción, un objeto
+desconocido o una acción incompleta dan \codigo{ValueError} con un mensaje en español, que el
+\emph{pipeline} muestra como advertencia.
+\end{sloppypar}
+
+\begin{sloppypar}\hbadness=10000
+\codigo{generador\_reglas.py} (M8) tiene dos funciones puras. \codigo{a\_iptables(fls)} escribe una línea por
+forma lógica, con las opciones siempre en el mismo orden (\codigo{-s -d -p --sport --dport -i}), \codigo{-t nat}
+y DNAT para \codigo{REDIRIGIR}, \codigo{-D} para \codigo{ELIMINAR} y \codigo{-L} para \codigo{LISTAR}.
+\codigo{a\_acl\_cisco(fls, numero=101)} escribe una entrada de ACL extendida. Una IP suelta se escribe
+\codigo{host X}, un CIDR como red y máscara \emph{wildcard} y un extremo libre como \codigo{any}. La
+\emph{wildcard} se calcula con operaciones de bits, \codigo{0xFFFFFFFF \^{} máscara}, como en
+\eqref{eq:wildcard}. Las acciones sin equivalente en IOS producen el comentario
+\codigo{! no soportado en ACL}. Las dos validan de nuevo las direcciones y que un puerto vaya con
+\codigo{tcp} o \codigo{udp}, porque las formas lógicas también pueden venir del corpus. Las pruebas están en
+\codigo{tests/test\_objetos.py}, \codigo{test\_semantica.py} y \codigo{test\_generador\_reglas.py}, con la
+\emph{wildcard} de cada prefijo de 0 a 32, rangos y puertos de origen, ICMP sin puerto, las acciones sin
+equivalente en IOS, la coordinación, los nombres de red compuestos y las contradicciones.
+\end{sloppypar}
 
 \subsubsection{Módulo de experimentos (rol 7)}
 El directorio \codigo{experimentos/} contiene el ejecutor de escenarios y su análisis estadístico.
