@@ -44,7 +44,7 @@
 \newcommand{\aima}{\textit{AIMA}}
 
 % --- Marcas de trabajo pendiente: en la versión final \pendientesfalse hace que fallen al compilar -----
-\newif\ifpendientes \pendientestrue
+\newif\ifpendientes \pendientesfalse
 \newcommand{\pendiente}[1]{%
   \ifpendientes\textcolor{red}{\textbf{[Pendiente: #1]}}%
   \else\PackageError{informe}{Queda un pendiente: #1}{Complete el texto antes de entregar}\fi}
