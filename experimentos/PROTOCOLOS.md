@@ -23,8 +23,8 @@ Así el análisis del informe contrasta con lo que se esperaba y no se ajusta a 
   - Repetir con semillas da la misma cifra, así que se corre una vez.
   - Se reporta la proporción con el intervalo de Wilson del 95 %, que no se sale de [0, 1] y se comporta bien cerca de 100 %.
 - **Datos.**
-  - El rol 5 fija las divisiones con la semilla 2026: `train` 70 %, `dev` 15 %, `test` 15 %, más `humano` (solo prueba).
-  - Ningún escenario entrena con `dev`, `test` ni `humano`.
+  - El rol 5 fija las divisiones con la semilla 2026: `train` 70 %, `dev` 15 %, `test` 15 %.
+  - Ningún escenario entrena con `dev` ni `test`.
   - Los hiperparámetros se eligen en `dev`, y `test` se usa una sola vez, con el código congelado.
 - **Código congelado.** Los números del informe salen del commit etiquetado `experimentos-v1`; se anota su hash en el informe.
 - **Cómo se corre.** Desde la raíz del repositorio:
@@ -51,10 +51,9 @@ Así el análisis del informe contrasta con lo que se esperaba y no se ajusta a 
 **Hipótesis.**
 - *H1a.* En `test` (sintético, dentro de la gramática), intención ≥ 95 %, árbol exacto ≥ 90 % y reglas iptables/ACL exactas ≥ 90 %.
 - *H1b.* Las métricas forman una escalera decreciente: intención ≥ formas lógicas ≥ iptables ≈ ACL. Árbol exacto puede quedar por debajo de formas lógicas, porque dos árboles distintos pueden dar la misma forma lógica.
-- *H1c.* En `humano` todo baja, sobre todo por órdenes sin análisis (fuera de cobertura). La caída sale de `sin_analisis` y no de errores de las etapas posteriores.
 
 **Variables.**
-- Independiente: conjunto (`test`, `humano`).
+- Conjunto evaluado: `test`.
 - Fijas:
   - `CONFIG_POR_OMISION` del pipeline (corrector activo, k = 5, regla por omisión `-A INPUT`);
   - modelos entrenados con `train`.
@@ -76,8 +75,8 @@ Así el análisis del informe contrasta con lo que se esperaba y no se ajusta a 
 **Salidas.**
 - `e1_ordenes.csv`: una fila por orden.
 - `e1_ordenes_resumen.csv`.
-- Figura `e1_niveles`: barras por nivel y conjunto, con bigotes de Wilson.
-- Tabla del informe: las 5 órdenes de `humano` con fallo más ilustrativo y en qué etapa fallan.
+- Figura `e1_niveles`: barras por nivel, con bigotes de Wilson.
+- Tabla del informe: las órdenes de `test` que fallan y en qué etapa fallan.
 
 **Lo revisa:** rol 6.
 
@@ -91,7 +90,6 @@ Así el análisis del informe contrasta con lo que se esperaba y no se ajusta a 
 - *H2a.* Sin corrector, la exactitud de la regla cae rápido con la tasa de ruido. Una sola palabra clave dañada («bloqea») deja la orden sin análisis.
 - *H2b.* Con corrector se recupera la mayor parte con ruido bajo (5–10 %). La ventaja se reduce con 20 %, cuando hay varias ediciones por palabra y el candidato a distancia 1–2 deja de existir.
 - *H2c.* Perplejidad en `test`: interpolación ≤ backoff < Laplace. Laplace reparte demasiada masa entre trigramas no vistos (§24.1).
-- *H2d.* En `humano` la brecha entre suavizados crece, porque hay más n-gramas no vistos.
 
 **Variables.**
 - Independientes:
@@ -106,7 +104,7 @@ Así el análisis del informe contrasta con lo que se esperaba y no se ajusta a 
 | Tabla | Columnas por fila | Factores | Métricas |
 |---|---|---|---|
 | `exactitud` | `tasa_ruido` (0–0.2), `corrector` ("si"/"no"), `semilla`, `n`, `exactitud_intencion`, `exactitud_regla` | `tasa_ruido`, `corrector` | `exactitud_intencion`, `exactitud_regla` |
-| `perplejidad` | `suavizado`, `conjunto` ("test"/"humano"), `semilla`, `perplejidad` | `suavizado`, `conjunto` | `perplejidad` |
+| `perplejidad` | `suavizado`, `conjunto` ("test"), `semilla`, `perplejidad` | `suavizado`, `conjunto` | `perplejidad` |
 
 La perplejidad no depende de la semilla salvo que el modelo se entrene con una submuestra. Si es determinista, devuélvala solo con la semilla 0: el IC queda vacío y se reporta el valor.
 
@@ -209,7 +207,7 @@ Ya implementado por el rol 4 (`experimentos/e4_clasificacion_etiquetado.py`). Su
 
 | Escenario | Estado | Falta |
 |---|---|---|
-| E1 | runner + métricas + figura listos | `Pipeline.traducir` (rol 6); `test.jsonl` y `humano.jsonl` (rol 5) |
+| E1 | runner + métricas + figura listos | `Pipeline.traducir` (rol 6); `test.jsonl` (rol 5) |
 | E2 | protocolo + figuras listos | `e2_ruido.py`, `ModeloNGramas`, `Corrector` (rol 3) |
 | E3 | **corre con `--fixtures`** (`e3_ambiguedad.py`, `reglas.pcfg`) | `train.jsonl` y `test.jsonl` con `ambigua` (generador del rol 5) |
 | E4 | corre con `--fixtures`; `tokenizar` ya está | `train.jsonl` y `dev.jsonl` (generador del rol 5) |

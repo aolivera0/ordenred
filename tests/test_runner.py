@@ -87,15 +87,14 @@ class TestE1(unittest.TestCase):
             with self.assertRaises(runner.EscenarioPendiente):
                 runner.correr("E1", [0], {"pipeline": PipelinePerfecto()})
 
-    def test_sin_humano_corre_solo_test(self):
+    def test_corre_con_test(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "test.jsonl").write_text((FIXTURES / "mini_corpus.jsonl").read_text(encoding="utf-8"),
                                                   encoding="utf-8")
-            with mock.patch.object(runner, "DATOS", Path(tmp)), contextlib.redirect_stderr(io.StringIO()) as err:
+            with mock.patch.object(runner, "DATOS", Path(tmp)):
                 filas = runner.correr("E1", [0], {"pipeline": PipelinePerfecto()})
         self.assertEqual({f["conjunto"] for f in filas}, {"test"})
         self.assertEqual(len(filas), len(MINI))
-        self.assertIn("humano.jsonl", err.getvalue())
 
 
 class TestE4(unittest.TestCase):
@@ -228,7 +227,7 @@ class TestFiguras(unittest.TestCase):
     def test_e1(self):
         filas = [{"tabla": "ordenes", "conjunto": c, "id": i, "intencion_ok": True, "arbol_ok": i % 3 > 0,
                   "formas_logicas_ok": i % 3 > 0, "iptables_ok": i % 3 > 0, "acl_ok": i % 3 > 0,
-                  "sin_analisis": i % 3 == 0} for c in ("test", "humano") for i in range(9)]
+                  "sin_analisis": i % 3 == 0} for c in ("test",) for i in range(9)]
         self.assertEqual(self._resumir_y_dibujar("E1", filas), ["e1_niveles.pdf"])
 
     def test_e2(self):

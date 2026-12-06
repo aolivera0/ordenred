@@ -135,6 +135,7 @@ class TestFixtures(unittest.TestCase):
         self.assertTrue(any("preterminales" in e for e in errores))
         self.assertTrue(any("accion no coincide" in e for e in errores))
         self.assertTrue(validar_registro({"id": "x"}))
+        self.assertIn("arbol y etiquetas no pueden ser null", validar_registro(dict(self.corpus[0], arbol=None)))
 
     def test_mini_pcfg_suma_uno(self):
         for a, reglas_nt in self.gramatica.items():

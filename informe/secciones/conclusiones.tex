@@ -35,13 +35,13 @@ categoría correcta, pero la semántica no puede asignarle un valor (§\ref{sec:
 \paragraph{Limitaciones.} El sistema solo traduce lo que la gramática genera: órdenes como «bloquea tcp 80
 desde 10.0.0.0/8», sin la palabra «puerto», o con negación («no permitas ssh\ldots»), quedan sin análisis.
 La PCFG no ve las palabras al elegir una adjunción. La ACL de Cisco no incluye la interfaz, que en IOS se
-aplica aparte. Y la evaluación se hizo sobre un corpus sintético generado con la misma gramática, sin el
-conjunto de órdenes escritas por personas que habría medido la cobertura real.
+aplica aparte. Y la evaluación se hizo sobre un corpus sintético generado con la misma gramática, así que
+no mide la cobertura de órdenes escritas por personas.
 
 \paragraph{Trabajo futuro.}
 \begin{itemize}
-\item Recoger y anotar el conjunto \codigo{humano} y ampliar la gramática con las construcciones que más
-  fallen en él (puertos sin la palabra «puerto», negación, abreviaturas).
+\item Evaluar el sistema con órdenes escritas por personas y ampliar la gramática con las construcciones que
+  más fallen (puertos sin la palabra «puerto», negación, abreviaturas).
 \item Una PCFG lexicalizada, que condicione cada regla a la palabra núcleo, para las adjunciones que dependen
   del léxico, y un \emph{treebank} que sí contenga complementos del sustantivo.
 \item Propagar la confianza del HMM al CYK en lugar de fijar $\log \prob = 0$ para la etiqueta propuesta, y

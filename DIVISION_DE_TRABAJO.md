@@ -20,7 +20,7 @@
 | 2 | Semántica y generación de reglas | M7, M8, `objetos.py` | **Jose Sebastian Alarcon Bravo** | Rol 1 (Sergio Siabatto) |
 | 3 | Modelos de lenguaje y corrector | M2 (n-gramas, suavizado, corrector) | **Juan Sebastián Umaña Camacho** | Rol 4 (Mateo Herrera) |
 | 4 | Clasificación y etiquetado | M3 (Naive Bayes, regresión logística), M4 (HMM, Viterbi) | **Mateo Herrera Muñoz** | Rol 3 (Juan Sebastián Umaña) |
-| 5 | Datos, tokenización y pruebas | M1, generador de corpus, conjunto humano, pruebas de integración | **Alejandro Argüello Muñoz** | Rol 7 (Angel Olivera) |
+| 5 | Datos, tokenización y pruebas | M1, generador de corpus, pruebas de integración | **Alejandro Argüello Muñoz** | Rol 7 (Angel Olivera) |
 | 6 | Integración, interfaz y diseño | `pipeline.py`, CLI, GUI, diagramas UML, manuales | **Edwin Felipe Pinilla Peralta** | Rol 5 (Alejandro Argüello) |
 | 7 | Experimentos, informe y sustentación | E1–E5, figuras, edición del PDF, correo, guía de sustentación | **Angel Humberto Olivera Pinzón** | Rol 6 (Edwin Pinilla) |
 
@@ -37,7 +37,6 @@ permite reproducir el resultado). El **revisor** lee cada cambio de su compañer
 | Gramática v1 y léxico | R | A | | | A | | |
 | Tabla de servicios y objetos de red | | R | | | A | | |
 | Corpus sintético y *treebank* | A | A | | | R | | |
-| Conjunto humano (órdenes a mano) | A | A | A | A | R | A | A |
 | Marco teórico | A | A | A | A | | | R (edición) |
 | Descripción y justificación del problema | | A | | | R | | A |
 | Diseño UML | A | A | | | | R | |
@@ -167,12 +166,10 @@ Una línea JSON por orden:
  "ambigua": false, "fuente": "sintetico"}
 ```
 
-Divisiones fijas con semilla 2026: `train.jsonl` (70 %), `dev.jsonl` (15 %), `test.jsonl` (15 %),
-más `humano.jsonl` (se usa **solo para prueba**).
+Divisiones fijas con semilla 2026: `train.jsonl` (70 %), `dev.jsonl` (15 %), `test.jsonl` (15 %).
 
 `src/ordenred/corpus.py` (ya implementado) trae `cargar_jsonl`, `guardar_jsonl` y `validar_registro`,
-que verifica todo C5. En registros humanos fuera de la cobertura de la gramática, `arbol` y
-`etiquetas` pueden ser `null`. `ambigua` significa «la gramática le da más de un árbol».
+que verifica todo C5. `ambigua` significa «la gramática le da más de un árbol».
 
 ### C6 · Interfaces de los modelos
 
@@ -308,7 +305,7 @@ Proyecto/
 │   ├── semantica.py (2)   objetos.py (2)   generador_reglas.py (2)
 │   ├── pipeline.py (6)   cli.py (6)   gui.py (6)   corpus.py (5)
 │   └── gramatica/ reglas.pcfg (1)  objetos.json (2)
-├── datos/ generador_corpus.py (5)  ruido.py (5)  train|dev|test|humano.jsonl (5)
+├── datos/ generador_corpus.py (5)  ruido.py (5)  train|dev|test.jsonl (5)
 ├── experimentos/ runner.py (7)  e1..e5_*.py (7 + apoyos)  resultados/*.csv  figuras/*.pdf
 ├── tests/ fixtures/ (1 y 5)  test_*.py (cada dueño)  test_contratos.py (1)  test_integracion.py (5)
 ├── diseno/ *.puml o *.drawio + PNG exportados (6)
@@ -411,7 +408,7 @@ convertir un CIDR a *wildcard*.
 - [ ] **Mar 24–Jue 26:** `ngramas.py`: conteos de n-gramas (n = 1…3) para palabras y para caracteres, con marcas de inicio y fin; `<UNK>` por umbral de frecuencia (AIMA §24.1.4).
 - [ ] **Jue 26–Vie 27:** tres suavizados: **Laplace** (sumar 1), **backoff** (estilo Katz simplificado o *stupid backoff*, documentado) e **interpolación lineal** con λ ajustados en `dev` por búsqueda en rejilla (λ₃ + λ₂ + λ₁ = 1); `perplejidad`.
 - [ ] **Vie 27–Dom 29:** `corrector.py` de canal ruidoso: candidatos a distancia de edición ≤ 2 (Damerau-Levenshtein implementada a mano) dentro del vocabulario, P(error | palabra) por tipo de edición y P(palabra | contexto) por el modelo de palabras. Para palabras sin candidatos se usa el modelo de caracteres. No se corrigen tokens IP/CIDR/NUM.
-- [ ] **Lun 30–Mar 1:** código de **E2**: exactitud con y sin corrector según la tasa de ruido; perplejidad de los tres suavizados en `test` y `humano`.
+- [ ] **Lun 30–Mar 1:** código de **E2**: exactitud con y sin corrector según la tasa de ruido; perplejidad de los tres suavizados en `test`.
 - [ ] **Mié 2:** integración y congelamiento.
 
 **Terminado cuando:** recupera ≥ 90 % de las palabras alteradas con 1 edición en `dev`; no «corrige» palabras
@@ -459,12 +456,9 @@ Viterbi de 3 palabras × 3 etiquetas.
 - **Entrega a:** todos (corpus), rol 3 (`tokenizar`).
 
 **Tareas**
-- [ ] **Lun 23–Mar 24 (urgente):** pedir a **los 7 integrantes 25 órdenes cada uno escritas a mano, sin ver la gramática** (≈ 175 órdenes realistas). Recogerlas antes del martes en la noche: después de ver la gramática ya no sirven. Plantilla con las 7 intenciones.
 - [ ] **Mar 24–Mié 25:** `tokenizador.py`: expresiones regulares para IP, CIDR, NUM, RANGO, IFAZ; normalización (minúsculas, tildes); separación de contracciones; pruebas con casos borde (`10.0.0.256`, `/33`, `eth0.100`).
-- [ ] **Mié 25–Jue 26:** aportar a la gramática v1 los fenómenos vistos en las órdenes humanas.
 - [ ] **Jue 26–Sáb 28:** `generador_corpus.py`: muestrear primero una forma lógica, luego realizarla en texto **construyendo al mismo tiempo el árbol de oro** (así la forma lógica de oro no depende del intérprete del rol 2); etiquetas, intención, reglas de oro; ≈ 5000 órdenes; marcar `ambigua`.
 - [ ] **Vie 27–Sáb 28:** `ruido.py`: sustitución por teclas vecinas (teclado QWERTY español), omisión, inserción, transposición, con tasa configurable y semilla.
-- [ ] **Sáb 28–Lun 30:** anotar `humano.jsonl` (forma lógica, intención y reglas de oro; el árbol solo si la orden queda dentro de la gramática); marcar las que quedan fuera de cobertura.
 - [ ] **Dom 29–Mar 1:** `tests/test_integracion.py`: 30 órdenes de punta a punta (texto → reglas) contra el pipeline.
 - [ ] **Mié 2:** corpus final congelado (`v1.0`), con estadísticas (tamaño, distribución de intenciones, longitud).
 
@@ -552,7 +546,7 @@ introducción del marco teórico (PLN y su relación con modelos estocásticos, 
 
 | Fecha | Hito | Condición para cumplirlo |
 |---|---|---|
-| **Mar 24** | **H0 · arranque** | Roles asignados; repositorio creado; contratos y esqueleto en `main`; las 175 órdenes humanas recogidas; `arbol.py` y `tokenizador.py` utilizables |
+| **Mar 24** | **H0 · arranque** | Roles asignados; repositorio creado; contratos y esqueleto en `main`; `arbol.py` y `tokenizador.py` utilizables |
 | **Jue 26** | **H1 · gramática y datos** | `reglas.pcfg` v1 y `objetos.json` congelados; tabla semántica por regla; corpus v0 (≈ 500) disponible; cada módulo con sus pruebas sobre *fixtures* |
 | **Dom 29** | **H2 · núcleo integrado** | Orden limpia → regla por CLI (M1, M5, M6, M7, M8 reales); M2, M3 y M4 funcionando por separado con el corpus; diagramas UML v1; corpus v1 completo |
 | **Mié 2** | **H3 · congelamiento de código** | M1–M9 integrados; pruebas de integración en verde; desde aquí **solo corrección de errores**; empiezan las corridas finales de E1–E5 |
@@ -565,14 +559,14 @@ introducción del marco teórico (PLN y su relación con modelos estocásticos, 
 
 | Día | Rol 1 | Rol 2 | Rol 3 | Rol 4 | Rol 5 | Rol 6 | Rol 7 |
 |---|---|---|---|---|---|---|---|
-| Lun 23 | Esqueleto | Objetos (inicio) | Lectura §24.1.2–4 | Lectura §24.1.1, 24.1.6 | Órdenes humanas | Lectura y bocetos UML | Plantilla LaTeX |
+| Lun 23 | Esqueleto | Objetos (inicio) | Lectura §24.1.2–4 | Lectura §24.1.1, 24.1.6 | Tokenizador (bocetos) | Lectura y bocetos UML | Plantilla LaTeX |
 | Mar 24 | `arbol.py`, *fixtures* | `objetos.json` | n-gramas | Naive Bayes | Tokenizador | Pipeline con *stubs* | Plantilla LaTeX |
 | Mié 25 | Gramática v1 | Gramática v1 (semántica) | n-gramas | Naive Bayes | Gramática v1, tokenizador | UML | Runner |
 | Jue 26 | `pcfg.py`, CYK | Intérprete | Suavizados | Regresión logística | Generador de corpus | UML, CLI | Runner |
 | Vie 27 | CYK | Intérprete, iptables | Suavizados, corrector | Regresión logística, HMM | Generador, ruido | CLI | Runner, figuras |
 | Sáb 28 | CYK *k*-best | iptables, ACL | Corrector | HMM | Generador, ruido | CLI, integración | Protocolos E1–E5 |
-| Dom 29 | *k*-best, M6 | ACL | Corrector | Viterbi | Anotar humano | **Integración H2** | Protocolos E1–E5 |
-| Lun 30 | M6 | Casos borde | E2 | UNK→CYK, E4 | Anotar humano, integración | GUI | Pruebas de escenarios |
+| Dom 29 | *k*-best, M6 | ACL | Corrector | Viterbi | Pruebas de integración | **Integración H2** | Protocolos E1–E5 |
+| Lun 30 | M6 | Casos borde | E2 | UNK→CYK, E4 | Pruebas de integración | GUI | Pruebas de escenarios |
 | Mar 1 | E3, E5 | Casos borde | E2 | E4 | Pruebas de integración | GUI | Corridas |
 | Mié 2 | **Congelamiento H3** | | | | Corpus v1.0 | Integración completa | Corridas |
 | Jue 3 | Informe | Informe | Informe | Informe | Informe | GUI, informe | Corridas, análisis |
@@ -610,7 +604,7 @@ atrasa todo: **el jueves 26 es innegociable**.
 
 | # | Escenario | Responsable del código | Corre y analiza | Métricas |
 |---|---|---|---|---|
-| E1 | Órdenes limpias dentro de la gramática (`test` y `humano` en cobertura) | 6 (pipeline) | 7 | Exactitud de intención, de árbol, de forma lógica y de regla exacta |
+| E1 | Órdenes limpias dentro de la gramática (`test`) | 6 (pipeline) | 7 | Exactitud de intención, de árbol, de forma lógica y de regla exacta |
 | E2 | Ruido 0, 5, 10, 15 y 20 % | 3 | 7 + 3 | Exactitud con y sin corrector; perplejidad de Laplace, backoff e interpolación |
 | E3 | Ambigüedad (subconjunto `ambigua = true`) | 1 | 7 + 1 | PCFG aprendida vs. uniforme; rango de la interpretación correcta en los *k* mejores |
 | E4 | Tamaño de entrenamiento y palabras desconocidas | 4 | 7 + 4 | Curvas de aprendizaje NB vs. RL; exactitud con y sin HMM para `<UNK>` |
@@ -654,7 +648,7 @@ código, en `informe/sustentacion/`). El rol 7 los une en la **guía de sustenta
 | La gramática v1 se atrasa | Fecha fija el jueves 26; se puede congelar una v1 pequeña y ampliarla en v2 sin cambiar categorías | 1, 2, 5 |
 | Integración tardía «big bang» | El pipeline existe con *stubs* desde el martes 24; integración parcial en H2 | 6 |
 | Un integrante se atrasa o se enferma | Su revisor (§0) es su suplente; seguimiento diario por el chat | todos |
-| Corpus circular (el generador y el intérprete comparten errores) | El generador parte de la forma lógica, no del intérprete; el conjunto humano es independiente | 5 |
+| Corpus circular (el generador y el intérprete comparten errores) | El generador parte de la forma lógica, no del intérprete | 5 |
 | Experimentos sin tiempo al final | Runner listo desde el sábado 28; congelamiento del código el miércoles 2 | 7 |
 | Nadie domina el sistema completo en la sustentación | Ejercicios cruzados y dos simulacros | 7 |
 | Trámites con el profesor (IA, NumPy y matplotlib, grupo de 7) | Pendiente del grupo; no bloquea el desarrollo | grupo |
