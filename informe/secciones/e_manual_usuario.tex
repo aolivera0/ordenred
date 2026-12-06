@@ -1,7 +1,7 @@
 % Manual de usuario. Autor: rol 6 (capturas: rol 7). Mantenga la etiqueta \label.
 \providecommand{\dq}{\textquotedbl}% comillas rectas dentro de \codigo (babel spanish activa ")
-% Las salidas de ejemplo se copiaron tal cual de la ejecución; las marcadas con \pendiente se rehacen con
-% la gramática y los módulos finales.
+% Las salidas de ejemplo se copiaron tal cual de la ejecución con los módulos finales y los modelos entrenados
+% con datos/train.jsonl (6 de diciembre de 2026). Las capturas de la GUI se tomaron el mismo día.
 \subsection{Manual de usuario}\label{sec:manual-usuario}
 
 OrdenRed recibe una orden de administración de \emph{firewall} escrita en español («bloquea el ssh desde
@@ -43,21 +43,18 @@ El comando lee \codigo{datos/train.jsonl} y escribe en \codigo{modelos/} el clas
 (\codigo{nb.json}), la regresión logística (\codigo{rl.json}), el HMM (\codigo{hmm.json}) y la gramática
 con las probabilidades aprendidas (\codigo{pcfg.pcfg}). Opciones: \codigo{--corpus}, \codigo{--gramatica},
 \codigo{--modelos} (rutas) y \codigo{--suavizado-pcfg} ($\alpha$ aditivo de la gramática aprendida, 1 por
-omisión). Con el corpus de prueba del repositorio la salida es (rutas acortadas):
+omisión). Tarda unos 9 segundos. La salida es (rutas acortadas):
 \begin{lstlisting}
-Corpus: 5 órdenes de tests/fixtures/mini_corpus.jsonl
+Corpus: 3500 órdenes de datos/train.jsonl
   nb: guardado en modelos/nb.json
   rl: guardado en modelos/rl.json
   hmm: guardado en modelos/hmm.json
   pcfg: guardado en modelos/pcfg.pcfg
 Modelos guardados: 4 de 4.
 \end{lstlisting}
-\pendiente{rehacer con \codigo{datos/train.jsonl} (rol 5) y el tokenizador real; la salida anterior se
-obtuvo con el corpus y la gramática de prueba y un tokenizador provisional.}
-
 \subsubsection{Línea de comandos}
 
-\paragraph{Traducir una orden.}
+\paragraph{Traducir una orden.} Escriba la orden entre comillas después de \codigo{traducir}:
 \begin{lstlisting}
 PYTHONPATH=src python3 -m ordenred.cli traducir "bloquea el ssh desde 10.0.0.0/8" --arbol
 \end{lstlisting}
@@ -65,16 +62,15 @@ Las opciones están en la tabla~\ref{tab:opciones-cli}. La salida tiene, en este
 no son palabras llevan su tipo, como \codigo{<CIDR>}); las correcciones ortográficas, con la palabra
 original y la corregida; la intención y la probabilidad de las tres más probables; las etiquetas que el
 HMM les dio a las palabras desconocidas; el número de árboles y la probabilidad del mejor; con
-\codigo{--arbol}, cada árbol en ASCII; la forma lógica; las reglas; y las advertencias. Ejemplo real
-(se abrevia el segundo árbol):
+\codigo{--arbol}, cada árbol en ASCII; la forma lógica; las reglas; y las advertencias. Ejemplo real:
 
 \begin{lstlisting}
 Orden: bloquea el ssh desde 10.0.0.0/8
 Tokens: bloquea  el  ssh  desde  10.0.0.0/8<CIDR>
-Intención: BLOQUEAR  (P: BLOQUEAR 0.956, PERMITIR 0.044)
-Árboles: 2; mejor log P = -7.6250 (P = 0.0004881)
+Intención: BLOQUEAR  (P: BLOQUEAR 0.966, PERMITIR 0.011, RECHAZAR 0.011)
+Árboles: 2; mejor log P = -15.6888 (P = 1.536e-07)
 
-Árbol 1 de 2  log P = -7.6250  P = 0.0004881
+Árbol 1 de 2  log P = -15.6888  P = 1.536e-07
   S
   `-- SV
       |-- SV
@@ -88,28 +84,54 @@ Intención: BLOQUEAR  (P: BLOQUEAR 0.956, PERMITIR 0.044)
           `-- SN
               `-- DIR: 10.0.0.0/8
 
-Árbol 2 de 2  log P = -9.5709  P = 6.973e-05
-  ... (el «desde 10.0.0.0/8» se adjunta al SN de «el ssh»)
+Árbol 2 de 2  log P = -24.3048  P = 2.783e-11
+  S
+  `-- SV
+      |-- VACC: bloquea
+      `-- SN
+          |-- SN
+          |   |-- DET: el
+          |   `-- NUC
+          |       `-- SERV: ssh
+          `-- SP
+              |-- PORIG: desde
+              `-- SN
+                  `-- DIR: 10.0.0.0/8
 
 Forma lógica:
-  {"accion": "BLOQUEAR", "protocolo": "tcp", "origen": "10.0.0.0/8",
-   "puerto_destino": [22, 22], "cadena": "INPUT"}
+  Bloquear(x) ∧ Origen(x, 10.0.0.0/8) ∧ Puerto(x, 22) ∧ Proto(x, tcp)
 iptables:
   iptables -A INPUT -s 10.0.0.0/8 -p tcp --dport 22 -j DROP
 ACL Cisco:
   access-list 101 deny tcp 10.0.0.0 0.255.255.255 any eq 22
 Advertencias:
   - orden ambigua: la gramática le da al menos 2 árboles; se usa el más
-    probable, que concentra el 87.5 % de la probabilidad de los 2 mostrados
+    probable, que concentra el 100.0 % de la probabilidad de los 2 mostrados
 \end{lstlisting}
-\pendiente{rehacer este ejemplo con la gramática, el tokenizador, el corrector y la semántica finales. Se
-obtuvo con la mini gramática de prueba, la PCFG aprendida de sus cinco órdenes, el Naive Bayes real entrenado
-con ellas y, para los módulos aún no integrados (tokenizador, intérprete y generador de reglas), los dobles de
-prueba de \codigo{tests/dobles.py}; por eso la forma lógica se muestra como diccionario.}
 
-En este ejemplo el árbol 1 aplica «desde 10.0.0.0/8» a la acción (bloquear \emph{lo que venga} desde esa red)
-y el árbol 2 al sintagma «el ssh». La gramática prefiere el primero, con el 87,5\,\% de la probabilidad de
-los dos.
+En este ejemplo el árbol 1 aplica «desde 10.0.0.0/8» a la acción (bloquear el ssh que venga desde esa red)
+y el árbol 2 al sintagma «el ssh». La PCFG aprendida prefiere el primero por un factor de $e^{8{,}6} \approx
+5\,500$, así que concentra prácticamente toda la probabilidad: las dos lecturas producen aquí la misma regla,
+y la advertencia solo informa que había otra.
+
+\paragraph{Correcciones y palabras desconocidas.} Si una palabra no está en el vocabulario, el corrector la
+cambia por la más probable y lo dice en la línea \codigo{Correcciones}:
+\begin{lstlisting}
+Orden: permite el trafico web dsede la red de invitados
+Tokens: permite  el  trafico  web  desde  la  red  de  invitados
+Correcciones: dsede -> desde (log P = -7.166)
+...
+iptables:
+  iptables -A INPUT -s 192.168.50.0/24 -p tcp --dport 80 -j ACCEPT
+\end{lstlisting}
+Con \codigo{--sin-corrector}, la palabra queda como desconocida y el HMM le propone una categoría por el
+contexto. Para «permite ssh dsede 10.0.0.0/8» la salida dice
+\codigo{Etiquetas del HMM: dsede -> PORIG} y la regla sale igual. Esto funciona con palabras funcionales,
+pero no con palabras de contenido: en «veta ssh desde 10.0.0.0/8», sin corrector, el HMM etiqueta bien
+«veta» como verbo de acción, pero la semántica no sabe qué acción es y la orden queda sin reglas
+(\codigo{verbo de acción desconocido: 'veta'}). \textbf{Revise siempre las correcciones}: con el corrector
+activo, «veta» se corrige a «deja» y la orden se traduce como \codigo{PERMITIR}, lo contrario de lo que
+probablemente se quería.
 
 \begin{table}[htbp]\centering\small
 \caption{Opciones de \codigo{traducir} (las mismas, salvo las tres últimas, sirven para \codigo{lote}).}\label{tab:opciones-cli}
@@ -132,19 +154,29 @@ Opción & Efecto \\
 \end{table}
 
 \paragraph{Traducir un archivo.} \codigo{lote} lee un archivo de texto UTF-8 con una orden por línea; ignora
-las líneas vacías y las que empiezan por \codigo{\#}. Ejemplo real, con la misma configuración de prueba:
+las líneas vacías y las que empiezan por \codigo{\#}. Ejemplo real:
 \begin{lstlisting}
-$ PYTHONPATH=src python3 -m ordenred.cli lote ordenes.txt --formato iptables
-[1] bloquea ssh
-    iptables -A INPUT -p tcp --dport 22 -j DROP
-[2] permite http desde 172.16.0.0/16
-    iptables -A INPUT -s 172.16.0.0/16 -p tcp --dport 80 -j ACCEPT
-[3] desde bloquea
+$ PYTHONPATH=src python3 -m ordenred.cli lote ordenes.txt
+[1] bloquea ssh desde 10.0.0.0/8
+    iptables -A INPUT -s 10.0.0.0/8 -p tcp --dport 22 -j DROP
+    access-list 101 deny tcp 10.0.0.0 0.255.255.255 any eq 22
+[2] permite http y https hacia 192.168.1.10
+    iptables -A INPUT -d 192.168.1.10 -p tcp --dport 80 -j ACCEPT
+    iptables -A INPUT -d 192.168.1.10 -p tcp --dport 443 -j ACCEPT
+    access-list 101 permit tcp any host 192.168.1.10 eq 80
+    access-list 101 permit tcp any host 192.168.1.10 eq 443
+[3] limita ssh a 10 conexiones por minuto
+    iptables -A INPUT -p tcp --dport 22 -m limit --limit 10/minute -j ACCEPT
+    ! no soportado en ACL: LIMITAR
+[4] bloquea tcp 80 desde 10.0.0.0/8
     (sin reglas: sin análisis: la gramática no genera esta orden, así que no
      se pueden construir reglas)
 
-2 de 3 órdenes con reglas.
+3 de 4 órdenes con reglas.
 \end{lstlisting}
+La orden 2 coordina dos servicios y produce dos reglas. La 3 no tiene equivalente en una ACL de Cisco. La 4
+falla porque la gramática exige la palabra «puerto» antes del número: «bloquea tcp por el puerto 80 desde
+10.0.0.0/8» sí se traduce.
 
 \paragraph{Códigos de salida.} 0 si se generaron reglas (en \codigo{lote}, para todas las órdenes; en
 \codigo{entrenar}, todos los modelos); 1 si no; 2 si las opciones son inválidas. Sirven para usar OrdenRed
@@ -170,20 +202,20 @@ Se abre con \codigo{PYTHONPATH=src python3 -m ordenred.gui}. La figura~\ref{fig:
 
 \begin{figure}[htbp]\centering
   \includegraphics[width=\linewidth]{gui_principal.png}
-  \caption{Ventana principal con la orden «permite el trafico hacia 192.168.1.10 por el puerto 80».
-  \pendiente{nueva captura con los módulos finales; esta se tomó con la configuración de prueba descrita
-  arriba.}}\label{fig:gui}
+  \caption{Ventana principal con la orden «permite el trafico web dsede la red de invitados». El corrector
+  cambió «dsede» por «desde» (resaltada en la orden analizada) y el nombre «invitados» se resolvió en la tabla
+  de redes.}\label{fig:gui}
 \end{figure}
 
-La figura~\ref{fig:gui-unk} muestra una orden con una palabra que la gramática no conoce, «telnet». El HMM
-la etiqueta como servicio (\codigo{SERV}) y el analizador la acepta con probabilidad 1 en ese nodo, porque
-la etiqueta viene del HMM y no de una regla. La pestaña abierta es la del segundo árbol.
+La figura~\ref{fig:gui-unk} muestra una orden con una palabra que la gramática no conoce, «dsede», con el
+corrector desactivado. El HMM la etiqueta como preposición de origen (\codigo{PORIG}) y el analizador la
+acepta con probabilidad 1 en ese nodo, porque la etiqueta viene del HMM y no de una regla. Las advertencias
+lo dicen, y la barra inferior muestra la etapa \emph{etiquetar} en lugar de \emph{corregir}.
 
 \begin{figure}[htbp]\centering
   \includegraphics[width=\linewidth]{gui_unk.png}
-  \caption{Palabra fuera del léxico etiquetada por el HMM; segundo árbol. En esta captura el intérprete de
-  prueba no conoce la orden y por eso la etapa semántica aparece omitida en las advertencias.
-  \pendiente{nueva captura con los módulos finales.}}\label{fig:gui-unk}
+  \caption{Orden «permite ssh dsede 10.0.0.0/8» sin corrector: el HMM etiqueta «dsede» como
+  \codigo{PORIG} y la regla sale completa.}\label{fig:gui-unk}
 \end{figure}
 
 \subsubsection{Cómo escribir las órdenes}
@@ -193,8 +225,31 @@ La orden empieza con la acción: \emph{bloquea}, \emph{permite}, \emph{rechaza},
 servicio o protocolo (\emph{ssh}, \emph{http}, \emph{tcp}\ldots), el origen (\emph{desde} una IP, una red
 CIDR o un nombre como \emph{la red de invitados}), el destino (\emph{hacia} o \emph{a}) y el puerto
 (\emph{por el puerto 22}). Las IP y las redes se escriben en notación decimal con puntos (10.0.0.5,
-10.0.0.0/8). Las tildes y las mayúsculas no importan. \pendiente{lista final de verbos, servicios y redes con
-nombre según \codigo{reglas.pcfg} y \codigo{objetos.json} (roles 1 y 2).}
+10.0.0.0/8). Las tildes y las mayúsculas no importan. La tabla~\ref{tab:vocabulario} resume el vocabulario
+que entiende la versión entregada (\codigo{reglas.pcfg} y \codigo{objetos.json}).
+
+\begin{table}[htbp]\centering\small
+\caption{Vocabulario de la versión entregada.}\label{tab:vocabulario}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Qué & Palabras \\
+\midrule
+Permitir & permite, acepta, habilita, abre, deja (y sus infinitivos) \\
+Bloquear (DROP) & bloquea, deniega, niega, descarta, impide, cierra, prohibe, corta \\
+Rechazar (REJECT) & rechaza \\
+Limitar & limita, restringe; con «a N conexiones por segundo/minuto/hora/dia» \\
+Redirigir & redirige, reenvia, desvia; con «hacia IP» \\
+Eliminar / listar & elimina, borra, quita / lista, muestra, consulta \\
+Servicios & ssh, http, https, web, dns, ftp, smtp, telnet, ping, ntp, snmp, rdp, mysql, postgresql, smb, dhcp \\
+Protocolos & tcp, udp, icmp \\
+Redes con nombre & invitados, dmz, oficina, web, administracion, servidores, laboratorio, wifi, vpn, produccion
+  («la red de \ldots») y «el servidor web» \\
+Preposiciones & \emph{desde}, \emph{de} (origen); \emph{hacia}, \emph{a}, \emph{para} (destino); \emph{por}
+  (puerto); \emph{en} (interfaz o cadena) \\
+Cadenas & entrada, salida, reenvio (o input, output, forward); «entrante», «saliente» \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsubsection{Errores frecuentes}
 

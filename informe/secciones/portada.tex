@@ -1,5 +1,5 @@
-% Portada e integrantes. Edita: rol 7. Los datos de cada integrante (nombre como aparece en el SIA,
-% documento, código y correo UNAL) se recogen el viernes 4; mientras tanto quedan como \pendiente.
+% Portada e integrantes. Edita: rol 7. Los nombres van como aparecen en el SIA. Por decisión del grupo, la
+% portada no lleva códigos ni documentos de los estudiantes. Cada integrante revisa la frase de su rol.
 \begin{titlepage}
 \centering
 {\large Universidad Nacional de Colombia\par}
@@ -15,17 +15,17 @@
 {\normalsize Proyecto de curso basado en el capítulo 24 (\emph{Natural Language Processing}) de\\
 Russell y Norvig, \emph{Artificial Intelligence: A Modern Approach}, 4.ª ed. global\par}
 \vfill
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X l@{}}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{6cm} >{\raggedright\arraybackslash}X@{}}
 \toprule
-Integrante & Rol & Código \\
+Integrante & Rol \\
 \midrule
-Sergio Nicolas Siabatto Cleves   & 1 · Arquitectura sintáctica: PCFG y CYK & \pendiente{código} \\
-Jose Sebastian Alarcon Bravo     & 2 · Semántica y generación de reglas & \pendiente{código} \\
-Juan Sebastián Umaña Camacho     & 3 · Modelos de lenguaje y corrector & \pendiente{código} \\
-Mateo Herrera Muñoz              & 4 · Clasificación y etiquetado & \pendiente{código} \\
-Alejandro Argüello Muñoz         & 5 · Datos, tokenización y pruebas & \pendiente{código} \\
-Edwin Felipe Pinilla Peralta     & 6 · Integración, interfaz y diseño & \pendiente{código} \\
-Angel Humberto Olivera Pinzón    & 7 · Experimentos, informe y sustentación & \pendiente{código} \\
+Sergio Nicolas Siabatto Cleves   & 1 · Arquitectura sintáctica: PCFG y CYK \\
+Jose Sebastian Alarcon Bravo     & 2 · Semántica y generación de reglas \\
+Juan Sebastián Umaña Camacho     & 3 · Modelos de lenguaje y corrector \\
+Mateo Herrera Muñoz              & 4 · Clasificación y etiquetado \\
+Alejandro Argüello Muñoz         & 5 · Datos, tokenización y pruebas \\
+Edwin Felipe Pinilla Peralta     & 6 · Integración, interfaz y diseño \\
+Angel Humberto Olivera Pinzón    & 7 · Experimentos, informe y sustentación \\
 \bottomrule
 \end{tabularx}
 \vspace{1cm}
@@ -35,15 +35,15 @@ Angel Humberto Olivera Pinzón    & 7 · Experimentos, informe y sustentación &
 
 \section*{Integrantes y aportes}
 \addcontentsline{toc}{section}{Integrantes y aportes}
-Cada integrante describe su aporte en una frase (se recoge el viernes 4).
+Cada integrante fue dueño de los módulos y de las secciones del informe de su rol, según la división del trabajo acordada al inicio del proyecto. Su aporte, en una frase:
 
 \begin{description}
-\item[Sergio Nicolas Siabatto Cleves (rol 1).] \pendiente{frase del rol 1: PCFG, estimación desde el \emph{treebank}, CYK probabilístico con $k$ mejores, E3 y E5.}
-\item[Jose Sebastian Alarcon Bravo (rol 2).] \pendiente{frase del rol 2: gramática aumentada, forma lógica, generación de iptables y ACL.}
+\item[Sergio Nicolas Siabatto Cleves (rol 1).] Escribió la gramática probabilística de producción, implementó la PCFG con su estimación por máxima verosimilitud desde el \emph{treebank} y el analizador CYK probabilístico con los $k$ mejores árboles, y programó los escenarios E3 y E5.
+\item[Jose Sebastian Alarcon Bravo (rol 2).] Implementó la tabla de servicios y redes, la semántica composicional de la gramática aumentada que traduce el árbol a formas lógicas, con coordinación, valores por omisión y detección de contradicciones, y el generador de reglas de iptables y de ACL de Cisco con máscaras \emph{wildcard}.
 \item[Juan Sebastián Umaña Camacho (rol 3).] Implementó los modelos de $n$-gramas de palabras y caracteres con suavizados (Laplace, \emph{backoff} e interpolación lineal), el corrector ortográfico por canal ruidoso con distancia de Damerau-Levenshtein y el escenario experimental E2.
-\item[Mateo Herrera Muñoz (rol 4).] Implementó Naive Bayes, la regresión logística \emph{softmax}, el HMM con Viterbi y el escenario E4. \pendiente{confirmar redacción con el rol 4.}
-\item[Alejandro Argüello Muñoz (rol 5).] \pendiente{frase del rol 5: tokenizador, generador de corpus, conjunto humano, pruebas de integración.}
-\item[Edwin Felipe Pinilla Peralta (rol 6).] \pendiente{frase del rol 6: \emph{pipeline}, CLI, GUI, UML y manuales.}
+\item[Mateo Herrera Muñoz (rol 4).] Implementó Naive Bayes, la regresión logística \emph{softmax}, el HMM con Viterbi y el escenario E4. También preparó el entorno Docker para correr las pruebas en Linux.
+\item[Alejandro Argüello Muñoz (rol 5).] Implementó el tokenizador con expresiones regulares, el generador del corpus de 5\,000 órdenes con árboles y reglas de oro, el modelo de ruido tipográfico y las pruebas de integración de punta a punta, y redactó la descripción del problema.
+\item[Edwin Felipe Pinilla Peralta (rol 6).] Integró los módulos en el \emph{pipeline}, construyó la línea de comandos y la interfaz gráfica, dibujó los diagramas UML del diseño y escribió la base de los manuales de usuario y técnico.
 \item[Angel Humberto Olivera Pinzón (rol 7).] Diseñó los protocolos de los escenarios, implementó el ejecutor de experimentos con intervalos de confianza y las figuras, editó el informe y preparó la guía de sustentación.
 \end{description}
 \clearpage
