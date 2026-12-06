@@ -1,3 +1,123 @@
-% Clasificación de la intención y etiquetado con HMM. Autor: rol 4. Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
+% Clasificación de la intención y etiquetado con HMM. Autor: rol 4 (borrador redactado por el rol 7; revisar).
 \subsection{Clasificación de la intención y etiquetado con HMM}\label{sec:marco-clasificacion}
-\pendiente{Rol 4: Naive Bayes (supuesto de independencia, suavizado, log-probabilidades), regresión logística \emph{softmax} (función de pérdida, descenso por gradiente), generativo vs.\ discriminativo; HMM para etiquetado (transición, emisión, firmas de palabras desconocidas) y algoritmo de Viterbi con su complejidad $O(n\,|T|^2)$. ≈ 3 págs.}
+
+OrdenRed resuelve dos problemas de aprendizaje supervisado antes del análisis sintáctico. El primero es
+\textbf{clasificar} la orden completa en una de las $K = 7$ intenciones (\codigo{PERMITIR}, \codigo{BLOQUEAR},
+\codigo{RECHAZAR}, \codigo{LIMITAR}, \codigo{REDIRIGIR}, \codigo{ELIMINAR}, \codigo{LISTAR}). El segundo es
+\textbf{etiquetar} cada palabra con su categoría gramatical, de modo que el CYK pueda analizar órdenes con
+palabras que su léxico no conoce. En los dos casos la entrada es la secuencia de terminales
+$x = (w_1, \dots, w_n)$ que produce el tokenizador (§24.1.1 y §24.1.6 de \aima) \cite{aima,jurafsky}.
+
+\subsubsection{Naive Bayes: un modelo generativo}
+
+Por la regla de Bayes, la clase más probable es
+$\hat c = \argmax_c \prob(c \mid x) = \argmax_c \prob(c)\,\prob(x \mid c)$. Estimar $\prob(x \mid c)$ para
+secuencias completas es imposible con datos finitos, así que Naive Bayes adopta el modelo de \textbf{bolsa de
+palabras}: dada la clase, las palabras son independientes entre sí y de su posición,
+\begin{equation}\label{eq:nb}
+  \prob(c \mid x) \;\propto\; \prob(c) \prod_{i=1}^{n} \prob(w_i \mid c), \qquad
+  \hat\prob(c) = \frac{N_c}{N}, \qquad
+  \hat\prob(w \mid c) = \frac{n_{c,w} + \alpha}{n_c + \alpha\,|V|},
+\end{equation}
+donde $N_c$ es el número de órdenes de clase $c$ entre las $N$ de entrenamiento, $n_{c,w}$ cuántas veces aparece
+$w$ en ellas, $n_c = \sum_w n_{c,w}$ y $|V|$ el tamaño del vocabulario. El modelo es \textbf{generativo}: describe
+cómo se producirían los datos, primero la clase y luego cada palabra, y clasifica invirtiendo ese proceso. Las
+dos estimaciones son las de máxima verosimilitud, salvo el término $\alpha$, que es el \textbf{suavizado de
+Laplace} (§24.1.4): sin él, una sola palabra que no se vio con la clase $c$ anula todo el producto. OrdenRed usa
+$\alpha = 1$ y $|V| = 135$.
+
+El producto de \eqref{eq:nb} se calcula como suma de logaritmos, y las palabras fuera de $V$ se ignoran. Para
+mostrar las probabilidades al usuario, los puntajes $\ell_c = \log \prob(c) + \sum_i \log \prob(w_i \mid c)$ se
+normalizan con el truco \emph{log-sum-exp},
+$\prob(c \mid x) = e^{\ell_c - m} / \sum_{c'} e^{\ell_{c'} - m}$ con $m = \max_{c'} \ell_{c'}$. Restar $m$ evita
+que todos los exponenciales den 0 en coma flotante. El entrenamiento es un solo recorrido de conteo, $O(N\bar n)$,
+y clasificar cuesta $O(nK)$.
+
+El supuesto de independencia es falso: «puerto» y «22» casi siempre van juntos, y Naive Bayes cuenta esa
+evidencia dos veces. Por eso sus probabilidades tienden a ser demasiado extremas, aunque el $\argmax$ suele
+acertar.
+
+\subsubsection{Regresión logística \emph{softmax}: un modelo discriminativo}
+
+La regresión logística no modela cómo se generan las palabras: estima directamente $\prob(c \mid x)$. La orden se
+representa con un vector $\mathbf{x} \in \mathbb{R}^{|V|+1}$ de conteos de palabras más un 1 para el sesgo, y
+cada clase tiene un vector de pesos $\mathbf{w}_c$. La versión multiclase usa la función \emph{softmax}
+\begin{equation}\label{eq:softmax}
+  \prob(c \mid \mathbf{x}) = \frac{\exp(\mathbf{w}_c^{\top}\mathbf{x})}{\sum_{c'} \exp(\mathbf{w}_{c'}^{\top}\mathbf{x})},
+\end{equation}
+y los pesos $W = [\mathbf{w}_1 \cdots \mathbf{w}_K]$ minimizan la \textbf{entropía cruzada} media (el negativo de
+la log-verosimilitud condicional) más una penalización $L_2$ que evita pesos enormes en palabras que solo
+aparecen con una clase:
+\begin{equation}\label{eq:perdida-rl}
+  \mathcal{L}(W) = -\frac{1}{N}\sum_{j=1}^{N} \log \prob(y_j \mid \mathbf{x}_j) + \frac{\lambda}{2}\,\|W\|^2,
+  \qquad
+  \nabla_W \mathcal{L} = \frac{1}{N} X^{\top}(P - Y) + \lambda W .
+\end{equation}
+Aquí $X$ es la matriz $N \times (|V|+1)$ de los datos, $P$ la matriz de probabilidades predichas e $Y$ la de
+etiquetas en \emph{one-hot}. El gradiente tiene una lectura directa: para cada clase, los pesos se mueven en la
+dirección de la diferencia entre lo observado y lo predicho. La pérdida es convexa, así que el \textbf{descenso
+por gradiente}, $W \leftarrow W - \eta\,\nabla_W \mathcal{L}$, converge al óptimo global. OrdenRed lo
+implementa con NumPy por lotes completos, con $\eta = 0{,}5$, 1\,000 épocas y $\lambda = 10^{-3}$ (el sesgo no se
+regulariza), y obtiene $W \in \mathbb{R}^{136 \times 7}$ con pérdida final $0{,}24$. \aima\ presenta el modelo en
+el capítulo de aprendizaje supervisado y lo compara con los generativos en §24.1.6.
+
+\paragraph{Generativo frente a discriminativo.} Naive Bayes estima $\prob(x, c)$ con conteos y un supuesto
+fuerte. Por eso necesita pocos datos, pero su sesgo no desaparece aunque haya muchos. La regresión logística
+estima solo $\prob(c \mid x)$ y deja que palabras correlacionadas se repartan el peso. Con datos suficientes suele
+ser más exacta, aunque necesita optimización iterativa. E4 (§\ref{sec:e4}) mide esa diferencia con curvas de
+aprendizaje. Los dos modelos dependen sobre todo del verbo. Con un verbo desconocido, como en «veta ssh desde
+10.0.0.0/8», Naive Bayes reparte la probabilidad entre \codigo{PERMITIR} (0,33) y \codigo{BLOQUEAR} (0,31), y la
+regresión logística elige \codigo{BLOQUEAR} con apenas 0,45. El sistema reporta esa incertidumbre en lugar de
+ocultarla.
+
+\subsubsection{Modelo oculto de Markov para el etiquetado}
+
+Etiquetar es asignar a cada palabra $w_t$ una categoría $t_t$ de un conjunto $\mathcal{T}$. En OrdenRed son las
+$|\mathcal{T}| = 28$ categorías preterminales de la gramática (§\ref{sec:marco-pcfg}). Un HMM trata las
+etiquetas como una \textbf{cadena de Markov oculta} de primer orden que, en cada paso, \textbf{emite} una palabra
+observable:
+\begin{equation}\label{eq:hmm}
+  \prob(w_{1:n}, t_{1:n}) = \prob(t_1 \mid \text{\codigo{INICIO}})\,
+  \prod_{k=2}^{n} \prob(t_k \mid t_{k-1})
+  \prod_{k=1}^{n} \prob(w_k \mid t_k)\;
+  \prob(\text{\codigo{FIN}} \mid t_n).
+\end{equation}
+Los parámetros son la distribución inicial $\pi_j = \prob(t_1 = j)$, la matriz de transición
+$A_{ij} = \prob(t_k = j \mid t_{k-1} = i)$ y la de emisión $B_j(w) = \prob(w \mid t = j)$. El estado \codigo{FIN}
+hace que cada fila de transiciones sume 1 junto con su probabilidad de terminar, y así compiten en igualdad
+secuencias de distinta longitud. Como los árboles de oro traen las etiquetas, todo se estima por conteo
+(máxima verosimilitud), con suavizado de Laplace ($\alpha = 1$) en $A$ y en $B$ para que ninguna transición sea
+imposible. Es, como Naive Bayes, un modelo generativo.
+
+\paragraph{Palabras desconocidas.} Una palabra que no se vio en el entrenamiento no tiene emisión. Siguiendo
+§24.1.4 y §24.1.6, las palabras raras del entrenamiento (frecuencia $\le 1$) no se cuentan como ellas mismas
+sino como su \textbf{firma}: \codigo{<UNK-DIG>} si tienen un dígito, \codigo{<UNK-}\emph{sufijo}\codigo{>} si
+terminan en un sufijo informativo del español (\emph{-ar}, \emph{-cion}, \emph{-mente}, \emph{-a}\ldots; el
+tokenizador ya quitó las tildes) o
+\codigo{<UNK>} en otro caso. Así las firmas aprenden qué categorías suelen tener las palabras poco frecuentes, y
+una palabra nueva se emite desde su firma. Los terminales especiales (\codigo{<IP>}, \codigo{<CIDR>},
+\codigo{<NUM>}\ldots) ya son clases de palabras y nunca se reemplazan.
+
+\subsubsection{El algoritmo de Viterbi}
+
+La secuencia de etiquetas más probable, $\hat t_{1:n} = \argmax_{t_{1:n}} \prob(w_{1:n}, t_{1:n})$, no se busca
+enumerando las $|\mathcal{T}|^n$ secuencias (para una orden de cuatro palabras ya son $28^4 \approx 6\times 10^5$).
+El algoritmo de Viterbi \cite{viterbi} usa que, por la propiedad de Markov, el mejor camino que llega a la
+etiqueta $j$ en el paso $k$ extiende el mejor camino que llega a alguna etiqueta $i$ en el paso $k-1$. En
+logaritmos:
+\begin{align}
+  \delta_1(j) &= \log \pi_j + \log B_j(w_1), \label{eq:viterbi}\\
+  \delta_k(j) &= \max_{i} \bigl(\delta_{k-1}(i) + \log A_{ij}\bigr) + \log B_j(w_k), \qquad
+  \psi_k(j) = \argmax_{i} \bigl(\delta_{k-1}(i) + \log A_{ij}\bigr). \nonumber
+\end{align}
+Al final se elige $\hat t_n = \argmax_j \bigl(\delta_n(j) + \log \prob(\text{\codigo{FIN}} \mid j)\bigr)$ y se
+retrocede con $\hat t_{k-1} = \psi_k(\hat t_k)$. Cada paso combina todas las parejas de etiquetas, así que el
+tiempo es $O(n\,|\mathcal{T}|^2)$ y la memoria $O(n\,|\mathcal{T}|)$ para las tablas $\delta$ y $\psi$. Es la misma
+idea que CYK, en una cadena en lugar de un árbol. OrdenRed calcula cada paso como una operación vectorizada de
+NumPy sobre la matriz $\delta_{k-1}(i) + \log A_{ij}$. El pseudocódigo está en la §\ref{sec:pseudocodigo}.
+
+\paragraph{Uso en el \emph{pipeline}.} El HMM etiqueta la oración completa, porque es el contexto de las palabras
+conocidas lo que permite acertar la desconocida, y entrega al CYK la etiqueta de cada posición fuera del léxico.
+Para «veta ssh desde 10.0.0.0/8», «veta» no está en el léxico y su firma es \codigo{<UNK-a>}. Viterbi devuelve
+\codigo{VACC SERV PORIG DIR}: la transición desde el inicio y la emisión de la firma bastan para reconocer un
+verbo de acción. E4 (§\ref{sec:e4}) mide la exactitud del HMM en las palabras desconocidas.

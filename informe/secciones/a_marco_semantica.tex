@@ -1,3 +1,134 @@
-% Gramáticas aumentadas, forma lógica y reglas de \emph{firewall}. Autor: rol 2. Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
+% Gramáticas aumentadas, forma lógica y reglas de firewall. Autor: rol 2 (borrador redactado por el rol 7; revisar).
 \subsection{Gramáticas aumentadas, forma lógica y reglas de \emph{firewall}}\label{sec:marco-semantica}
-\pendiente{Rol 2: gramáticas aumentadas y semántica composicional (§24.3 de \aima), la forma lógica de OrdenRed (acción, protocolo, origen, destino, puertos), y su traducción a iptables (cadenas, \codigo{-s}, \codigo{-d}, \codigo{--dport}, \codigo{-j}) y a ACL extendidas de Cisco (máscara comodín, \codigo{eq}/\codigo{range}). ≈ 3 págs.}
+
+El árbol que entrega el CYK dice cómo se agrupan las palabras, pero no qué significan: «desde 10.0.0.0/8» es un
+\codigo{SP}, no todavía «el origen es la red 10.0.0.0/8». La última etapa de OrdenRed traduce el árbol a una
+\textbf{forma lógica}, una representación del significado independiente de la sintaxis, y de ella genera las
+reglas de iptables y de Cisco. Es la \textbf{interpretación semántica} con gramáticas aumentadas de §24.4 de
+\aima\ \cite{aima}.
+
+\subsubsection{Gramáticas aumentadas y semántica composicional}
+
+Una \textbf{gramática aumentada} asocia a cada regla, además de su probabilidad, una función que calcula rasgos
+o significados. Su principio rector es la \textbf{composicionalidad} (§24.4.1): el significado de un constituyente
+es una función de los significados de sus partes y de la regla que las une. Si un nodo $A$ se expande con
+$A \to B\,C$ y $[\![\cdot]\!]$ denota el significado, entonces
+\begin{equation}\label{eq:composicion}
+  [\![ A ]\!] = f_{A \to B\,C}\bigl([\![ B ]\!], [\![ C ]\!]\bigr),
+  \qquad [\![ X ]\!] = g_X(w) \text{ para un preterminal } X \to w,
+\end{equation}
+y el significado de la oración se obtiene en un solo recorrido del árbol de abajo hacia arriba. El libro lo ilustra
+con una gramática de expresiones aritméticas en la que cada regla calcula el valor de su subexpresión. En OrdenRed
+cada regla calcula un \emph{fragmento} parcial de la orden. Como el dominio es cerrado, la gramática es además una
+\textbf{gramática semántica} (§24.4.2): sus categorías no son solo sintácticas (sustantivo, preposición) sino que
+ya dicen qué hacer con la palabra. \codigo{SERV} se busca en la tabla de servicios, \codigo{DIR} es una dirección,
+\codigo{PORIG} marca un origen y \codigo{PDEST} un destino.
+
+\subsubsection{La forma lógica de OrdenRed}
+
+La forma lógica (contrato C4, clase \codigo{FormaLogica}) describe una regla $x$ como una conjunción de
+predicados con un campo por rasgo:
+\begin{center}\small
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Campo & Valores & Por omisión \\
+\midrule
+\codigo{accion} & las 7 intenciones & obligatorio \\
+\codigo{protocolo} & \codigo{tcp}, \codigo{udp}, \codigo{icmp}, \codigo{any} & \codigo{tcp} si hay puerto; si no, \codigo{any} \\
+\codigo{origen}, \codigo{destino} & IP o CIDR & sin restricción \\
+\codigo{puerto\_destino}, \codigo{puerto\_origen} & intervalo $[a, b] \subseteq [0, 65535]$ & sin restricción \\
+\codigo{cadena} & \codigo{INPUT}, \codigo{OUTPUT}, \codigo{FORWARD} & \codigo{INPUT} \\
+\codigo{interfaz}, \codigo{tasa}, \codigo{redirigir\_a} & \codigo{eth0}; \codigo{10/minute}; \codigo{IP:puerto} & sin restricción \\
+\bottomrule
+\end{tabular}
+\end{center}
+Por ejemplo, «bloquea ssh desde 10.0.0.0/8» tiene la forma lógica
+$\mathit{Bloquear}(x) \wedge \mathit{Origen}(x, 10.0.0.0/8) \wedge \mathit{Puerto}(x, 22) \wedge \mathit{Proto}(x, \mathit{tcp})$.
+Todos los predicados tienen el mismo argumento $x$, la regla que se describe, así que la conjunción equivale a un
+registro con campos. Esa forma plana basta porque una orden de \emph{firewall} no tiene cuantificadores
+anidados.
+
+\subsubsection{Composición sobre el árbol}
+
+\codigo{Interprete.interpretar} aplica \eqref{eq:composicion} en tres niveles.
+\begin{itemize}
+\item \textbf{Semántica léxica} ($g_X$). Cada preterminal se interpreta según su categoría. \codigo{VACC} da la
+  acción (\emph{bloquea}, \emph{niega} y \emph{descarta} dan \codigo{BLOQUEAR}). \codigo{SERV} da protocolo y
+  puerto desde la tabla de objetos (\codigo{objetos.json}: 16 servicios, \emph{ssh} $\mapsto$ (tcp, 22), y 11 redes
+  con nombre, \emph{invitados} $\mapsto$ 192.168.50.0/24). \codigo{DIR}, \codigo{NUMERO} y \codigo{RANGO} dan el
+  valor escrito, y \codigo{PORIG}, \codigo{PDEST}, \codigo{PPUERTO} y \codigo{PEN} dan el \emph{papel} del
+  complemento que introducen. Artículos, conjunciones y nombres genéricos («el tráfico») no aportan rasgos.
+\item \textbf{Asignación de papeles.} En \codigo{SP → PORIG SN} la dirección del \codigo{SN} pasa a ser el origen,
+  en \codigo{SP → PDEST SN} el destino y en \codigo{SP → PPUERTO SN} el puerto de destino. Así la misma dirección
+  «10.0.0.0/8» acaba en campos distintos según la preposición que la introduce.
+\item \textbf{Unificación de rasgos.} Las demás reglas binarias unen los fragmentos de sus hijos campo por campo.
+  Si los dos traen el mismo campo con valores distintos, por ejemplo «tcp» y un servicio udp, la unificación falla
+  y la orden se rechaza por \emph{contradicción} en lugar de producir una regla incoherente. Es la unificación de
+  rasgos de las gramáticas aumentadas.
+\end{itemize}
+Hay dos casos especiales. La \textbf{coordinación} \codigo{SN → SN SNC} no unifica sino que suma alternativas: en
+«permite http y https hacia 192.168.1.10» el \codigo{SN} denota dos fragmentos, y el complemento posterior se
+reparte entre los dos, así que la orden produce dos formas lógicas y dos reglas (puertos 80 y 443). Por eso el
+intérprete devuelve una lista. Los \textbf{valores por omisión} se aplican al cerrar cada fragmento: con puerto y
+sin protocolo se usa tcp (iptables exige \codigo{-p tcp} o \codigo{-p udp} para \codigo{--dport}), sin cadena se
+usa \codigo{INPUT}, y una acción \codigo{LIMITAR} sin tasa o \codigo{REDIRIGIR} sin blanco es un error.
+
+\paragraph{Ejemplo completo.} Para «rechaza el trafico udp desde la red de invitados por puerto 5000-6000» el CYK
+devuelve (con los \codigo{SN} abreviados)
+\begin{center}\small
+\texttt{(S (SV (SV (SV (VACC rechaza) (SN el trafico udp))} \\
+\texttt{\quad (SP (PORIG desde) (SN la red de invitados))) (SP (PPUERTO por) (SN puerto 5000-6000))))}
+\end{center}
+y la composición da $\mathit{Rechazar}(x) \wedge \mathit{Origen}(x, 192.168.50.0/24) \wedge
+\mathit{Puerto}(x, 5000\text{--}6000) \wedge \mathit{Proto}(x, \mathit{udp})$. El nombre «invitados» se resolvió
+en la tabla de redes, «udp» lo aportó \codigo{PROTO} dentro del objeto y el rango pasó a ser puerto de destino por
+\codigo{PPUERTO}.
+
+\subsubsection{De la forma lógica a iptables y a ACL de Cisco}
+
+Esta última traducción no es una técnica del capítulo~24: es una función determinista campo por campo, el
+«pegamento» de salida (\codigo{generador\_reglas.py}). La tabla~\ref{tab:acciones-reglas} resume cómo se traduce
+cada acción.
+
+\begin{table}[htbp]\centering\small
+\caption{Traducción de cada acción de la forma lógica a iptables y a ACL extendida de Cisco.}\label{tab:acciones-reglas}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Acción & iptables & ACL extendida \\
+\midrule
+\codigo{PERMITIR} & \codigo{-A <cadena> \ldots\ -j ACCEPT} & \codigo{permit} \\
+\codigo{BLOQUEAR} & \codigo{-A <cadena> \ldots\ -j DROP} (descarta en silencio) & \codigo{deny} \\
+\codigo{RECHAZAR} & \codigo{-A <cadena> \ldots\ -j REJECT} (avisa al origen) & \codigo{deny} (IOS no distingue) \\
+\codigo{LIMITAR} & \codigo{-A \ldots\ -m limit --limit 10/minute -j ACCEPT} & no tiene equivalente \\
+\codigo{REDIRIGIR} & \codigo{-t nat -A PREROUTING \ldots\ -j DNAT --to-destination} & no tiene equivalente \\
+\codigo{ELIMINAR} & \codigo{-D <cadena> \ldots} (repite el filtro) & no tiene equivalente \\
+\codigo{LISTAR} & \codigo{-L <cadena>} & no tiene equivalente \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{iptables.} Una regla de iptables se agrega a una \emph{cadena} de la tabla \codigo{filter}:
+\codigo{INPUT} para el tráfico dirigido a la máquina, \codigo{OUTPUT} para el que sale de ella y
+\codigo{FORWARD} para el que la atraviesa \cite{iptables}. Las coincidencias salen directamente de los campos:
+\codigo{-s} el origen, \codigo{-d} el destino, \codigo{-p} el protocolo, \codigo{--sport} y \codigo{--dport} los
+puertos (un intervalo se escribe \codigo{5000:6000}) e \codigo{-i} la interfaz de entrada. \codigo{-j} es el salto
+que decide la suerte del paquete. Un campo sin restricción simplemente no se escribe. El ejemplo anterior queda
+\codigo{iptables -A INPUT -s 192.168.50.0/24 -p udp --dport 5000:6000 -j REJECT}.
+
+\paragraph{ACL extendida de Cisco.} Una entrada de ACL extendida numerada (100--199 o 2000--2699) tiene la forma
+\codigo{access-list N \{permit|deny\} proto origen [puerto] destino [puerto]} \cite{cisco}. Un extremo sin
+restricción es \codigo{any}, una IP sola es \codigo{host X} y una red se escribe con su \textbf{máscara
+comodín} (\emph{wildcard}), el complemento a uno de la máscara de red: los bits en 1 son los que \emph{no} se
+comparan. Para un prefijo $/p$,
+\begin{equation}\label{eq:wildcard}
+  \text{wildcard}(p) = \bigl(2^{32} - 1\bigr) \oplus \text{máscara}(p) = 2^{32-p} - 1,
+\end{equation}
+que se escribe en cuatro octetos: /24 $\mapsto$ \codigo{0.0.0.255}, /8 $\mapsto$ \codigo{0.255.255.255}. Los
+puertos se escriben \codigo{eq 22} o \codigo{range 5000 6000}, y el protocolo \codigo{any} es \codigo{ip}. El
+ejemplo queda \codigo{access-list 101 deny udp 192.168.50.0 0.0.0.255 any range 5000 6000}.
+
+\paragraph{Lo que no se traduce.} IOS no tiene un \codigo{REJECT} distinto de \codigo{deny}, ni límite de tasa,
+redirección o borrado dentro de una entrada de ACL, así que esas acciones producen un comentario
+(\codigo{! no soportado en ACL}) en lugar de una regla falsa. La interfaz tampoco forma parte de la entrada: en IOS
+una ACL se aplica a una interfaz por separado (\codigo{ip access-group 101 in}). Por eso «acepta el ping en eth0»
+da \codigo{iptables -A INPUT -p icmp -i eth0 -j ACCEPT}, pero solo \codigo{access-list 101 permit icmp any any}.
