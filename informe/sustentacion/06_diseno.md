@@ -45,7 +45,7 @@ Idea clave: las etapas **no se llaman entre sí**. Solo el `Pipeline` las conoce
 | 1 | `tokenizar` | `"bloquea el ssh desde 10.0.0.0/8"` | 5 tokens; el último es de tipo CIDR |
 | 2 | `Corrector.corregir` | los 5 tokens | los mismos 5 tokens, sin correcciones (no hay errores) |
 | — | (el Pipeline) | tokens | terminales: `bloquea el ssh desde <CIDR>` |
-| 3 | `Clasificador.predecir` | terminales | BLOQUEAR, con P = 0,956 (PERMITIR 0,044) |
+| 3 | `Clasificador.predecir` | terminales | BLOQUEAR, con P = 0,966 (Naive Bayes entrenado con `train`) |
 | 4 | (el Pipeline) | terminales | ¿hay posiciones fuera del léxico? No, así que **no** se llama al HMM |
 | 5 | `ParserCYK.analizar` | terminales, k = 3, tokens | 2 árboles, ordenados por log P |
 | 6 | `Interprete.interpretar` | el mejor árbol | `BLOQUEAR, tcp, origen 10.0.0.0/8, puerto destino 22` |
@@ -77,7 +77,7 @@ Con la gramática inicial (`mini.pcfg`), la probabilidad de cada árbol es el pr
 Parte del mejor:
 
 - P1 / (P1 + P2) = 0,0001944 / 0,000243 = **0,80**
-- La advertencia dice «concentra el 80.0 %».
+- Con esta gramática la advertencia diría «concentra el 80.0 %». Con la gramática y la PCFG aprendida del sistema final el cociente es mucho mayor (ejercicio 7).
 
 Las otras advertencias no salen, por tres razones:
 
@@ -87,43 +87,48 @@ Las otras advertencias no salen, por tres razones:
 
 ## Verificación
 
+Los números a mano con `mini.pcfg` los comprueba una prueba:
+
 ```bash
-PYTHONPATH=src python3 -m tests.demo_fixtures traducir "bloquea el ssh desde 10.0.0.0/8" --arbol --tiempos
 python3 -m unittest tests.test_pipeline -v      # test_pcfg_inicial_reproduce_el_fixture_del_cyk: 0,0001944 y 4,86e-05
 ```
 
-La demo usa el código real de los roles 1 y 4: PCFG, CYK y Naive Bayes, entrenados con las 5 órdenes del mini corpus. Para lo que aún no está, usa dobles:
+El sistema final (gramática `reglas.pcfg`, PCFG aprendida y modelos entrenados con `python3 -m ordenred.cli entrenar`) hace la misma secuencia con otros números:
 
-- el tokenizador;
-- la semántica y las reglas, que devuelven el valor de oro del mini corpus;
-- el corrector va desactivado.
-
-La demo usa la **PCFG aprendida** de esas 5 órdenes, así que sus números no son los de la gramática inicial:
-
-```
-Intención: BLOQUEAR  (P: BLOQUEAR 0.956, PERMITIR 0.044)
-Árboles: 2; mejor log P = -7.6250 (P = 0.0004881)
-Árbol 2 de 2  log P = -9.5709  P = 6.973e-05
-  - orden ambigua: ... que concentra el 87.5 % de la probabilidad de los 2 mostrados
+```bash
+PYTHONPATH=src python3 -m ordenred.cli traducir "bloquea el ssh desde 10.0.0.0/8" --tiempos
 ```
 
-Con `usar_pcfg_aprendida = False` sale lo de la mano:
+Salida real (6 de diciembre de 2026, tiempos de esa ejecución):
 
-- árbol 1: log P = -8.5456, es decir, P = 0,0001944;
-- árbol 2: log P = -9.9319, es decir, P = 0,0000486;
-- el mejor concentra el «80.0 %».
+```text
+Orden: bloquea el ssh desde 10.0.0.0/8
+Tokens: bloquea  el  ssh  desde  10.0.0.0/8<CIDR>
+Intención: BLOQUEAR  (P: BLOQUEAR 0.966, PERMITIR 0.011, RECHAZAR 0.011)
+Árboles: 2; mejor log P = -15.6888 (P = 1.536e-07)
+Forma lógica:
+  Bloquear(x) ∧ Origen(x, 10.0.0.0/8) ∧ Puerto(x, 22) ∧ Proto(x, tcp)
+iptables:
+  iptables -A INPUT -s 10.0.0.0/8 -p tcp --dport 22 -j DROP
+ACL Cisco:
+  access-list 101 deny tcp 10.0.0.0 0.255.255.255 any eq 22
+Advertencias:
+  - orden ambigua: la gramática le da al menos 2 árboles; se usa el más probable, que concentra el 100.0 % de la probabilidad de los 2 mostrados
+Tiempos (ms): tokenizar 0.09, corregir 0.02, clasificar 0.09, analizar 0.31, interpretar 0.19, generar 0.05
+```
 
-**Pendiente:** cuando los roles 2, 3 y 5 integren su código, rehacer los números con la gramática final (`reglas.pcfg`).
+No aparece la etapa *etiquetar* porque no hay palabras fuera del léxico. El CYK (*analizar*) es la etapa más lenta y aun así tarda menos de medio milisegundo. Cuando hay una palabra mal escrita, *corregir* sube a unos 1–3 ms, porque busca candidatos en el vocabulario.
 
 ## Preguntas probables
 
 - **¿Por qué la CLI, la GUI y los experimentos no llaman directamente al CYK?**
   - Porque solo dependen de C7 (`Pipeline` y `Resultado`).
   - Así cada rol pudo programar en paralelo contra los contratos, y un módulo se puede cambiar por dentro sin tocar las interfaces.
-- **¿Qué pasa con una palabra que no está en la gramática, por ejemplo «telnet»?**
+- **¿Qué pasa con una palabra que no está en la gramática, por ejemplo «proxy»?**
+  - El corrector no encuentra candidatos cercanos y la deja igual.
   - El Pipeline ve que no está en el léxico de la PCFG y le pide al HMM una etiqueta para esa posición.
   - El HMM decodifica la oración completa con Viterbi, porque el contexto ayuda, y la etiqueta queda restringida a categorías que producen palabras.
-  - Con la mini gramática sale SERV, y el CYK pone ese preterminal con log P = 0 (P = 1).
+  - En «bloquea el tráfico al proxy 10.0.0.5 …» sale NHOST, y el CYK pone ese preterminal con log P = 0 (P = 1). Se avisa con «palabras fuera del léxico etiquetadas por el HMM».
 - **¿Por qué el CYK recibe los terminales y también los tokens?**
   - Los terminales (`<CIDR>`) son lo que ve la gramática.
   - Los tokens llevan la IP real (10.0.0.0/8), que el intérprete necesita para armar la regla.
