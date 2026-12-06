@@ -326,7 +326,57 @@ de estas conclusiones, que se apoyan en la tendencia de las seis longitudes y no
 
 % -------------------------------------------------------------------------------------------------
 \subsection{Discusión}\label{sec:discusion}
-\pendiente{Rol 7, al final: qué etapa limita más al sistema, cómo se relacionan los escenarios entre sí
-(p.\,ej.\ los errores de E1 en \codigo{humano} y la cobertura de la gramática; el ruido de E2 y las
-palabras desconocidas de E4), y amenazas a la validez (corpus sintético generado por la misma gramática,
-conjunto humano pequeño, cinco semillas).}
+\paragraph{Qué etapa limita al sistema.} Con órdenes limpias dentro de la gramática, ninguna etapa
+limita: E1 reproduce las 750 reglas de oro. El cuello de botella aparece cuando la entrada se aparta de lo que
+el sistema vio en el entrenamiento, y entonces depende de cómo se aparte.
+\begin{itemize}
+\item \textbf{Errores de tecleo.} La etapa decisiva es el corrector. Sin él, un 5\,\% de ruido baja la regla
+  exacta del 100 al 45,5\,\%; con él, al 97,4\,\% (E2). Lo que se pierde a partir del 15\,\% de ruido se pierde
+  en el corrector: el resto del \emph{pipeline} se comporta igual que con texto limpio.
+\item \textbf{Palabras que el sistema nunca vio.} Lo previsible es que la etapa decisiva sea la cobertura de
+  la gramática, y por eso H1c esperaba que en \codigo{humano} la caída viniera de órdenes sin análisis.
+  Sin ese conjunto no se pudo medir, y es la principal pregunta abierta del trabajo.
+\item \textbf{Ambigüedad y escala.} No limitan. La PCFG aprendida elige la lectura de oro en todas las órdenes
+  ambiguas (E3), y el CYK tarda menos de medio milisegundo en una orden real (E5).
+\end{itemize}
+
+\paragraph{Cómo se relacionan los escenarios.} Tres relaciones explican buena parte de los resultados:
+\begin{itemize}
+\item \textbf{El clasificador no está en el camino crítico.} La acción de la regla sale del verbo a través
+  de la semántica, así que los errores de intención de E1 y de E4 no llegan a las reglas (tabla~\ref{tab:e1-fallas}).
+  Por eso la ventaja de la regresión logística en E4 mejora la advertencia que ve el usuario, no la regla que
+  se genera.
+\item \textbf{El HMM rescata la sintaxis, no el significado.} E2 y E4 miden dos caras del mismo problema, la
+  palabra desconocida. Sin corrector, una palabra con un error es desconocida para la gramática; el HMM le
+  propone una categoría y el CYK la analiza, pero eso solo basta si la categoría \emph{es} el significado.
+  En «bloquea ssh dsede 10.0.0.0/8» el HMM etiqueta «dsede» como \codigo{PORIG} y la regla sale bien. En
+  «bloqea ssh\ldots» etiqueta bien «bloqea» como \codigo{VACC}, y en «bloquea shh\ldots» etiqueta bien «shh»
+  como \codigo{SERV}, pero la semántica falla igual: no hay acción para «bloqea» ni puerto para «shh» en la
+  tabla de objetos. Por eso los 48 puntos que el HMM gana en E4 no se convierten en reglas en E2. En las
+  palabras de contenido solo el corrector, que devuelve la palabra conocida, recupera la orden.
+\item \textbf{E1 y E3 miden lo mismo desde dos lados.} Las 630 órdenes ambiguas de \codigo{test} se analizan
+  bien en E1 porque la PCFG aprendida las desambigua bien en E3. Las dos cosas dependen de que \codigo{train}
+  y \codigo{test} sigan la misma convención de adjunción (§\ref{sec:marco-pcfg}).
+\end{itemize}
+
+\paragraph{Amenazas a la validez.}
+\begin{itemize}
+\item \textbf{Corpus sintético generado con la misma gramática.} Es la amenaza principal y atraviesa todos
+  los escenarios. Hace que E1 y E3 lleguen al 100\,\%, que \codigo{SN → SN SP} no se use nunca, que el
+  vocabulario sea cerrado (no hay palabras raras, así que las firmas del HMM no se entrenan, E4) y que la
+  comparación generativo/discriminativo se haga en un régimen con muchos datos por parámetro. Los resultados
+  muestran que cada técnica está bien implementada e integrada, pero no cuánto generaliza el sistema a
+  órdenes escritas por personas.
+\item \textbf{Sin conjunto \codigo{humano}.} Era el control de esa amenaza. Sin él, H1c y la variante en
+  \codigo{humano} de E2 quedan sin evaluar.
+\item \textbf{Ruido simulado.} El ruido de E2 sigue un modelo de teclado QWERTY con cuatro operaciones; los
+  errores reales (fonéticos, de acentuación, abreviaturas) pueden ser más difíciles para un corrector con
+  radio $d_{\text{DL}} \le 2$.
+\item \textbf{Cinco semillas.} Los intervalos $t$ con cuatro grados de libertad son anchos; aun así, las
+  conclusiones se apoyan en diferencias cuyos intervalos no se solapan. Varios intervalos tienen ancho cero
+  (E3, E4 con el 100\,\%) porque la métrica no depende de la semilla. Eso dice que el resultado no cambia
+  con los datos remuestreados, no que no haya incertidumbre: la de \codigo{test} como muestra la recoge el
+  intervalo de Wilson de E1, que con 750 órdenes es de medio punto.
+\item \textbf{Tiempos en una sola máquina.} Las mediciones de E5 son de milisegundos y ruidosas; las
+  pendientes dependen de la implementación con diccionarios dispersos, no solo del algoritmo.
+\end{itemize}
