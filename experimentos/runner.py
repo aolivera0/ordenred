@@ -92,11 +92,13 @@ def _relativa(ruta: Path) -> str:
 def _conjuntos_e1(opciones: dict) -> dict[str, Path]:
     if opciones.get("fixtures"):
         return {"fixtures": FIXTURE_CORPUS}
-    conjuntos = {"test": DATOS / "test.jsonl", "humano": DATOS / "humano.jsonl"}
-    faltan = [_relativa(r) for r in conjuntos.values() if not r.is_file()]
-    if faltan:
-        raise EscenarioPendiente(f"faltan los datos del rol 5: {', '.join(faltan)}")
-    return conjuntos
+    test, humano = DATOS / "test.jsonl", DATOS / "humano.jsonl"
+    if not test.is_file():
+        raise EscenarioPendiente(f"faltan los datos del rol 5: {_relativa(test)}")
+    if not humano.is_file():  # opcional: sin él, E1 mide solo test (H1c queda sin evaluar)
+        print(f"  aviso: no existe {_relativa(humano)}; E1 se corre solo con test", file=sys.stderr)
+        return {"test": test}
+    return {"test": test, "humano": humano}
 
 
 def correr_e1(semilla: int, opciones: dict) -> list[dict]:
@@ -312,7 +314,7 @@ def escribir_csv(filas: list[dict], ruta: Path) -> Path:
                 columnas.append(c)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     with open(ruta, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=columnas, extrasaction="ignore")
+        w = csv.DictWriter(fh, fieldnames=columnas, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         for f in filas:
             w.writerow({c: _formatear(f.get(c)) for c in columnas})

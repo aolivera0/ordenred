@@ -87,6 +87,16 @@ class TestE1(unittest.TestCase):
             with self.assertRaises(runner.EscenarioPendiente):
                 runner.correr("E1", [0], {"pipeline": PipelinePerfecto()})
 
+    def test_sin_humano_corre_solo_test(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "test.jsonl").write_text((FIXTURES / "mini_corpus.jsonl").read_text(encoding="utf-8"),
+                                                  encoding="utf-8")
+            with mock.patch.object(runner, "DATOS", Path(tmp)), contextlib.redirect_stderr(io.StringIO()) as err:
+                filas = runner.correr("E1", [0], {"pipeline": PipelinePerfecto()})
+        self.assertEqual({f["conjunto"] for f in filas}, {"test"})
+        self.assertEqual(len(filas), len(MINI))
+        self.assertIn("humano.jsonl", err.getvalue())
+
 
 class TestE4(unittest.TestCase):
     @classmethod

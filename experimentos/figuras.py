@@ -129,6 +129,7 @@ def figura_e4_curvas(resumen: list[dict], directorio: Path) -> list[Path]:
     """Exactitud de la intención vs. fracción de train, NB y RL, con banda del IC 95 %."""
     fig, ax = plt.subplots(figsize=(ANCHO_COLUMNA * 0.62, 2.8))
     ultimo = {}
+    piso = 1.0
     for modelo in ("nb", "rl"):
         filas = sorted(_serie(resumen, "exactitud", modelo=modelo), key=lambda f: num(f["fraccion"]))
         if not filas:
@@ -139,6 +140,7 @@ def figura_e4_curvas(resumen: list[dict], directorio: Path) -> list[Path]:
         sup = [num(f["ic_sup"]) if not math.isnan(num(f["ic_sup"])) else num(f["media"]) for f in filas]
         # El IC de la media puede salirse de [0, 1]: se recorta al rango posible de una exactitud
         inf, sup = [max(0.0, v) for v in inf], [min(1.0, v) for v in sup]
+        piso = min(piso, *inf)
         c = COLOR[modelo]
         ax.fill_between(x, inf, sup, color=c, alpha=0.12, linewidth=0)
         ax.plot(x, y, color=c, label=NOMBRE[modelo], marker="o", markersize=5,
@@ -150,7 +152,9 @@ def figura_e4_curvas(resumen: list[dict], directorio: Path) -> list[Path]:
     ax.set_xticks([10, 25, 50, 100])
     ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
     ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.0f} %"))
-    ax.set_ylim(0, 1.05)
+    # Eje y desde un múltiplo de 5 % por debajo del mínimo: con exactitudes de 88–100 % un eje desde 0
+    # aplasta las curvas contra el techo y esconde la diferencia entre los modelos.
+    ax.set_ylim(max(0.0, math.floor((piso - 0.02) * 20) / 20), 1.01)
     _porcentaje(ax)
     ax.set_title("E4 · Curvas de aprendizaje (media e IC 95 %)")
     ax.legend(loc="lower right")

@@ -8,7 +8,9 @@
 en entrenamiento (\codigo{train}, 70\,\%), validación (\codigo{dev}, 15\,\%) y prueba (\codigo{test},
 15\,\%). El conjunto \codigo{humano} lo escribieron los integrantes sin mirar la gramática y se usa solo
 para prueba. Ningún modelo se entrena con \codigo{dev}, \codigo{test} ni \codigo{humano}; los
-hiperparámetros se eligen en \codigo{dev}. \pendiente{tamaños de cada conjunto (rol 5).}
+hiperparámetros se eligen en \codigo{dev}. El corpus congelado tiene 5\,000 órdenes: 3\,500 en
+\codigo{train}, 750 en \codigo{dev} y 750 en \codigo{test}. El conjunto \codigo{humano} no estaba en el
+repositorio cuando se hicieron estas corridas, así que E1 y E2 se evalúan solo en \codigo{test}.
 
 \paragraph{Repeticiones e intervalos.} Cada escenario estocástico se corre con cinco semillas
 (0--4); la semilla controla, según el escenario, la submuestra de entrenamiento, la inyección de ruido o la
@@ -31,8 +33,8 @@ colapsa a ancho cero cuando $\hat p = 1$.
 \paragraph{Reproducibilidad.} Todos los números de esta sección se obtuvieron con el comando
 \begin{center}\small\codigo{PYTHONPATH=src python3 experimentos/runner.py todos --semillas 5 --figuras}\end{center}
 sobre la versión etiquetada \codigo{experimentos-v1} del repositorio (\pendiente{hash}). El comando
-escribe los CSV crudos y de resumen y regenera todas las figuras. \pendiente{máquina, sistema operativo y versión de
-Python con que se midió E5.}
+escribe los CSV crudos y de resumen y regenera todas las figuras. Los tiempos de E5 se midieron en un
+portátil con Intel Core i3-1115G4 a 3,0\,GHz, Debian GNU/Linux 13 y Python 3.13.5.
 
 \begin{table}[htbp]\centering\small
 \caption{Resumen de los escenarios de prueba.}\label{tab:escenarios}
@@ -59,17 +61,50 @@ por debajo de la de formas lógicas, ya que dos árboles distintos pueden produc
 (H1c) En \codigo{humano} todo baja, sobre todo por órdenes fuera de la cobertura de la gramática, que el
 CYK deja sin análisis.
 
-\paragraph{Configuración.} Configuración por omisión del \emph{pipeline} (corrector activo, $k = 5$),
-modelos entrenados con \codigo{train}. Una orden se considera correcta en un nivel si coincide exactamente
+\paragraph{Configuración.} Configuración por omisión del \emph{pipeline} (corrector activo, Naive Bayes
+como clasificador, $k = 3$), modelos entrenados con \codigo{train}. Una orden se considera correcta en un nivel si coincide exactamente
 con el oro: la intención; el árbol serializado; el multiconjunto de formas lógicas; la lista de reglas
 iptables o ACL, en el mismo orden.
 
 \figura[0.75\linewidth]{e1_niveles}{E1: proporción de órdenes correctas por nivel, de menos a más
-exigente, en \codigo{test} y \codigo{humano}. Los bigotes son intervalos de Wilson del 95\,\%.}{fig:e1}
+exigente, en las 750 órdenes de \codigo{test}. Los bigotes son intervalos de Wilson del 95\,\%.}{fig:e1}
 
-\paragraph{Resultados y análisis.} \pendiente{Cifras de la figura~\ref{fig:e1}; ¿se cumplen H1a--H1c?;
-cuántas órdenes de \codigo{humano} quedaron sin análisis; tabla con las cinco fallas más ilustrativas y la
-etapa en que fallan.}
+\paragraph{Resultados y análisis.} En las 750 órdenes de \codigo{test}, el \emph{pipeline} reprodujo
+exactamente el árbol, las formas lógicas y las reglas de iptables y ACL de oro en las 750: 100\,\%, con
+intervalo de Wilson [99,5; 100]\,\%. Ninguna orden quedó sin análisis, aunque 630 de ellas (84\,\%) son
+ambiguas. La intención se acertó en 746, es decir, 99,5\,\% [98,6; 99,8]\,\%. \textbf{H1a se cumple} con
+holgura.
+
+\textbf{H1b no se cumple: la escalera está invertida.} La intención es el nivel más bajo y no condiciona a
+los demás, porque en OrdenRed la acción de la regla no sale del clasificador sino del verbo, a través de la
+semántica (\codigo{VACC} $\mapsto$ acción, §\ref{sec:marco-semantica}). El clasificador aporta la
+distribución $\prob(\text{intención})$ que se muestra al usuario y, si no coincide con el árbol, la
+advertencia «intención y árbol no coinciden». Por eso las cuatro órdenes con la intención mal clasificada
+(tabla~\ref{tab:e1-fallas}) tienen igual sus reglas correctas. Las cuatro son errores de Naive Bayes, el
+clasificador por omisión, en órdenes cuyas palabras de contexto son típicas de otra intención: «cadena output»
+aparece sobre todo en las órdenes de \codigo{LISTAR}, y «hacia la dirección\ldots{} en wlan1» en las de
+\codigo{REDIRIGIR}. La regresión logística clasifica bien las cuatro (§\ref{sec:e4}).
+
+\begin{table}[htbp]\centering\small
+\caption{E1: las cuatro órdenes de \codigo{test} con la intención mal clasificada por Naive Bayes. En las
+cuatro, el árbol, las formas lógicas y las reglas coinciden con el oro.}\label{tab:e1-fallas}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Orden & Oro & Naive Bayes \\
+\midrule
+«permite smb en la cadena output» & \codigo{PERMITIR} & \codigo{LISTAR} \\
+«impide ping en la cadena output» & \codigo{BLOQUEAR} & \codigo{LISTAR} \\
+«quiero habilitar todo el acceso dhcp a servidor 172.16.2.85» & \codigo{PERMITIR} & \codigo{REDIRIGIR} \\
+«quiero descartar telnet hacia la direccion 172.16.7.181 en wlan1» & \codigo{BLOQUEAR} & \codigo{REDIRIGIR} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{H1c no se pudo evaluar}, porque no hay conjunto \codigo{humano}. Esto pesa en la lectura de
+E1: \codigo{test} se generó con la misma gramática y el mismo generador que \codigo{train}, así que un
+100\,\% muestra que las etapas están bien integradas y que el sistema reproduce la gramática que generó los
+datos, no que generalice a órdenes escritas por personas. La cobertura de órdenes reales, que según H1c
+sería la principal fuente de fallas, queda sin medir.
 
 % -------------------------------------------------------------------------------------------------
 \subsection{E2: ruido tipográfico}\label{sec:e2}
@@ -145,11 +180,44 @@ primero sobre las órdenes de cada semilla y el intervalo se calcula entre semil
 \figura{e3_rango}{E3: en órdenes ambiguas, proporción con la lectura correcta en el primer lugar, entre
 los $k$ mejores, y rango recíproco medio, para la PCFG aprendida y la uniforme.}{fig:e3}
 
-\paragraph{Ejemplo trabajado.} \pendiente{Con el rol 1: una orden ambigua (p.\,ej.\ «bloquea el tráfico
-desde la red de invitados por el puerto 80»), sus dos árboles y el cálculo a mano de sus probabilidades
-con la PCFG aprendida; es el mismo ejercicio de la guía de sustentación.}
+\paragraph{Ejemplo trabajado.} En «abre web de la red de administracion», la preposición «de» puede ser
+\codigo{PORIG} (marca de origen, como «desde») o \codigo{PREP} (preposición genérica). Las dos lecturas
+comparten todas las reglas salvo dos, así que, como en la ecuación~\eqref{eq:cociente-adjuncion},
+\begin{equation}\label{eq:e3-ejemplo}
+  \frac{\prob(T_{\text{PORIG}})}{\prob(T_{\text{PREP}})}
+  = \frac{\prob(\texttt{SP → PORIG SN})\;\prob(\texttt{PORIG → de})}{\prob(\texttt{SP → PREP SN})\;\prob(\texttt{PREP → de})}.
+\end{equation}
+Con la PCFG uniforme, \codigo{SP} tiene 6 reglas, \codigo{PORIG} dos palabras («desde», «de») y
+\codigo{PREP} una sola, así que el cociente vale $(\tfrac16 \cdot \tfrac12)/(\tfrac16 \cdot 1) = \tfrac12$ y gana
+la lectura \codigo{PREP}, que no es la de oro. Con la PCFG aprendida vale
+$(0{,}425 \cdot 0{,}233)/(1{,}95\times 10^{-4} \cdot 1) \approx 510$ y gana \codigo{PORIG}. Las
+log-probabilidades del CYK lo confirman: $-24{,}92$ frente a $-25{,}61$ con la uniforme ($\ln 2 = 0{,}69$) y
+$-19{,}42$ frente a $-25{,}65$ con la aprendida ($\ln 510 = 6{,}23$). Aquí el error de la uniforme no llega a
+la regla, porque \codigo{SP → PREP SN} también se interpreta como origen: los dos árboles producen
+\codigo{iptables -A INPUT -s 10.1.0.0/24 -p tcp --dport 80 -j ACCEPT}.
 
-\paragraph{Resultados y análisis.} \pendiente{Cifras de la figura~\ref{fig:e3}; ¿se cumplen H3a--H3c?}
+\paragraph{Resultados y análisis.} Hay 630 órdenes ambiguas en \codigo{test}, con entre 2 y 10 árboles
+cada una (5,1 en promedio). Con la PCFG aprendida la lectura de oro quedó en el primer lugar en todas, con
+las cinco semillas: top-1 = 1,000 y rango recíproco medio = 1,000. Con la uniforme, el top-1 fue 0,843 y el
+rango recíproco 0,921. En los dos casos el oro estuvo siempre entre los $k = 10$ devueltos. Los intervalos
+tienen ancho cero porque ninguna remuestra \emph{bootstrap} de \codigo{train} cambia el orden de los
+árboles, y la uniforme no depende de la semilla. La diferencia, por tanto, no es ruido de muestreo.
+
+\textbf{H3a se cumple solo en parte.} La aprendida supera a la uniforme, pero la uniforme acierta mucho más
+que $1/(\text{número de árboles})$, que en promedio vale 0,28. Una PCFG uniforme no es neutral: asignar
+$1/|R_A|$ a cada regla favorece los no terminales con pocas alternativas. \codigo{SV} tiene 3 reglas y
+\codigo{SN} 15, así que \codigo{SV → SV SP} ($\tfrac13$) le gana a \codigo{SN → SN SP} ($\tfrac1{15}$) por un
+factor de 5, y la uniforme adjunta los complementos al verbo, que es justo la convención del corpus.
+\textbf{H3b se cumple} de manera trivial.
+
+\textbf{H3c no se observa tal como se planteó.} La aprendida no tiene errores, y los 99 errores de la uniforme
+(15,7\,\%) tienen todos rango exactamente 2 y son la ambigüedad léxica del ejemplo anterior, no una
+adjunción. Una PCFG que estima probabilidades léxicas la resuelve sin necesidad de lexicalizar las reglas.
+
+El 100\,\% de la aprendida debe leerse con cautela. Como se vio en la §\ref{sec:marco-pcfg}, el generador del
+corpus nunca adjunta un complemento al sustantivo, así que \codigo{SN → SN SP} recibe solo la masa del
+suavizado. Como \codigo{test} sigue la misma convención, E3 mide que la PCFG aprende las preferencias del
+generador, no que resuelva adjunciones genuinamente ambiguas.
 
 % -------------------------------------------------------------------------------------------------
 \subsection{E4: tamaño del entrenamiento y palabras desconocidas}\label{sec:e4}
@@ -169,13 +237,51 @@ cerrado, las palabras desconocidas se crean retirando de \codigo{train} el 10\,\
 \figura{e4_curvas}{E4: exactitud de la intención frente al porcentaje de \codigo{train} usado (eje
 logarítmico), para Naive Bayes y regresión logística. Bandas: IC $t$ del 95\,\%.}{fig:e4-curvas}
 \figura{e4_hmm_desconocidas}{E4: exactitud del etiquetado en palabras desconocidas del HMM con Viterbi
-frente a dos líneas base sin contexto.}{fig:e4-hmm}
+frente a dos líneas base sin contexto. Con todo \codigo{train} no hay palabras desconocidas (vocabulario
+cerrado), por eso ese grupo está vacío.}{fig:e4-hmm}
 \figura[\linewidth]{e4_confusion}{E4: matrices de confusión de la intención con todo \codigo{train}.
 Son idénticas entre semillas (Naive Bayes es determinista y la regresión logística usa una semilla
 interna fija).}{fig:e4-confusion}
 
-\paragraph{Resultados y análisis.} \pendiente{Con el rol 4: cifras de las figuras~\ref{fig:e4-curvas}
-a~\ref{fig:e4-confusion}; ¿se cumplen H4a y H4b?; qué intenciones se confunden y por qué.}
+\paragraph{Resultados y análisis.} \textbf{H4a no se cumple.} La regresión logística supera a Naive
+Bayes con todos los tamaños de entrenamiento, y con más ventaja cuanto menos datos hay:
+\begin{center}\small
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+& 10\,\% (350) & 25\,\% (875) & 50\,\% (1\,750) & 100\,\% (3\,500) \\
+\midrule
+Naive Bayes & 88,3 [86,6; 89,9] & 95,9 [95,2; 96,7] & 98,1 [97,7; 98,4] & 98,9 \\
+Regresión logística & 95,2 [93,8; 96,6] & 98,6 [97,6; 99,6] & 99,1 [99,0; 99,2] & 99,5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+(exactitud en \codigo{dev}, en \%, con IC $t$ del 95\,\%; con el 100\,\% la submuestra es la misma en todas
+las semillas). Los intervalos no se solapan hasta el 50\,\%, y la brecha baja de 7 a 0,5 puntos. La ventaja
+del modelo generativo con pocos datos aparece cuando hay pocos ejemplos por parámetro, y aquí no se
+alcanza ese régimen: el vocabulario es cerrado y pequeño ($|V| = 135$), así que ya con 350 órdenes casi
+todas las palabras se vieron varias veces con cada intención. En cambio, el supuesto de independencia de
+Naive Bayes es claramente falso en órdenes generadas con plantillas: «hacia», «dirección» y «puerto»
+aparecen juntas en patrones fijos, y Naive Bayes las cuenta como evidencia independiente.
+
+La matriz de confusión con todo \codigo{train} (figura~\ref{fig:e4-confusion}) muestra el mismo patrón que E1.
+Naive Bayes falla en 8 de 750 órdenes de \codigo{dev}: 6 las manda a \codigo{REDIRIGIR} (4 de
+\codigo{BLOQUEAR}) y 2 a \codigo{LISTAR}. Son órdenes con muchas palabras de destino, interfaz o cadena, que
+abundan en esas dos intenciones, mientras el verbo, que es lo que decide, es una palabra entre muchas. La
+regresión logística falla en 4: tres órdenes de \codigo{ELIMINAR} largas y con modal («puedes borrar el
+telnet saliente de la ip\ldots{} hacia red\ldots{} en eth0.100») que manda a \codigo{BLOQUEAR} con
+probabilidad de apenas 0,30--0,33, y una de \codigo{PERMITIR} que manda a \codigo{REDIRIGIR}.
+
+\textbf{H4b se cumple en lo que se puede medir.} Al retirar de \codigo{train} el 10\,\% del vocabulario (13
+palabras), el HMM con Viterbi etiqueta bien el 66,8\,\% [55,7; 77,9] de las apariciones desconocidas, frente
+al 19,1\,\% [10,9; 27,3] de la línea base; en las palabras conocidas acierta el 99,6\,\%. El escalón
+intermedio, firma frente a etiqueta más frecuente, no se puede separar: en el corpus sintético ninguna
+palabra es rara (todas aparecen al menos dos veces en \codigo{train}), así que ninguna firma
+\codigo{<UNK-…>} recibe conteos de entrenamiento. Las dos líneas base caen en la misma etiqueta de respaldo
+(\codigo{VACC}, la clase abierta con más palabras) y coinciden, y la emisión de una palabra desconocida es
+casi uniforme. La consecuencia es nítida: los 48 puntos que el HMM gana sobre la línea base vienen enteros
+de las transiciones, es decir, del contexto. La variabilidad entre semillas es grande (56--79\,\%) porque
+cada semilla retiene 13 palabras distintas, y no es lo mismo adivinar un verbo al inicio de la orden que un
+nombre en mitad de un complemento.
 
 % -------------------------------------------------------------------------------------------------
 \subsection{E5: escalabilidad del CYK}\label{sec:e5}
@@ -194,8 +300,29 @@ tras una de calentamiento. La pendiente se ajusta por mínimos cuadrados sobre $
 tamaño de gramática. La recta discontinua tiene pendiente 3; la leyenda da la pendiente ajustada de cada
 serie.}{fig:e5}
 
-\paragraph{Resultados y análisis.} \pendiente{Con el rol 1: pendientes en $n$ y en $|G|$; ¿se cumple
-$O(n^3|G|)$?; qué tan lejos está una orden real (≈ 10 palabras) de ser un problema de rendimiento.}
+\paragraph{Resultados y análisis.} \textbf{H5a se cumple solo en parte.} Las pendientes ajustadas en $n$
+son 1,81, 1,97, 2,18 y 2,32 para $|G| = 38$, 76, 152 y 304 reglas binarias, y suben a 2,2--2,4 si se ajustan
+solo con $n \ge 12$. Están por debajo de 3 porque $O(n^3|G|)$ es una cota de peor caso: supone que cada celda
+contiene todos los no terminales. El CYK de OrdenRed recorre solo los no terminales presentes en cada celda y
+busca en un índice las reglas binarias de cada pareja $(B, C)$ encontrada. En una orden válida la mayoría de
+los tramos no son constituyentes, y el número de celdas llenas crece más despacio que $n^2$. La pendiente
+aumenta con $|G|$ porque las reglas de relleno llenan más celdas.
+
+\textbf{H5b se cumple para órdenes largas.} Con $n$ fijo, la pendiente de $\log t$ contra $\log |G|$ pasa de
+0,35 con $n = 4$ a 0,77--0,88 con $n \ge 12$: casi lineal cuando la tabla es grande, y sublineal en órdenes
+cortas, donde dominan los costos fijos (crear la tabla, buscar el léxico, reconstruir el árbol).
+
+\textbf{H5c se cumple.} El runner mide solo con $k = 1$, así que se hizo una medición complementaria con la
+gramática real ($n = 8, 16, 32$; cinco semillas por tres vueltas, alternando $k$ dentro de cada vuelta para que
+la deriva de la máquina afecte a todos por igual). Con $k = 3$ el tiempo se multiplica por 1,4--1,6 y con
+$k = 10$ por 2,4--3,4, muy por debajo de $k^2$, porque la mayoría de las celdas tiene menos de $k$
+derivaciones por no terminal. La pendiente en $n$ casi no cambia (2,11, 2,20 y 2,35).
+
+En la práctica, el CYK no es un cuello de botella. Una orden real de 8 a 12 palabras se analiza en 0,2 a
+0,45\,ms con la gramática del sistema, e incluso una de 32 palabras con una gramática 8 veces mayor tarda
+24\,ms. Las mediciones de milisegundos son ruidosas: el semiancho de los intervalos de la figura~\ref{fig:e5} es
+de un 24\,\% de la media en el punto típico y llega al 68\,\% en algunos. Aun así, ese ruido no cambia ninguna
+de estas conclusiones, que se apoyan en la tendencia de las seis longitudes y no en un punto aislado.
 
 % -------------------------------------------------------------------------------------------------
 \subsection{Discusión}\label{sec:discusion}
