@@ -134,7 +134,8 @@ compara la evaluación de la orden \emph{«bloquea el http»} bajo suavizado de 
 
 \begin{table}[htbp]\centering\small
 \caption{Evaluación de \emph{«bloquea el http»} con bigramas: Laplace frente a interpolación lineal ($\lambda_2=0{,}7$, $\lambda_1=0{,}3$).}\label{tab:ejemplo-ngramas}
-\begin{tabularx}{\linewidth}{@{}l c c c c@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l c c c c@{}}
 \toprule
 Transición & Conteos $c(h,w)\,/\,c(h)$ & $\prob_{\text{Laplace}}$ & $\prob_{\text{MLE}}$ y $\prob_1$ & $\prob_{\text{interp}}$ \\
 \midrule
@@ -145,7 +146,7 @@ Transición & Conteos $c(h,w)\,/\,c(h)$ & $\prob_{\text{Laplace}}$ & $\prob_{\te
 \midrule
 \multicolumn{2}{l}{Producto $\prob(\text{secuencia})$ y perplejidad $\text{PP}$} & $\mathbf{0{,}002778}$ ($\text{PP}=4{,}36$) & --- & $\mathbf{0{,}045059}$ ($\text{PP}=2{,}17$) \\
 \bottomrule
-\end{tabularx}
+\end{tabular}
 \end{table}
 
 La interpolación concentra $16{,}2\times$ más probabilidad y reduce la perplejidad a la mitad ($2{,}17$ frente a
