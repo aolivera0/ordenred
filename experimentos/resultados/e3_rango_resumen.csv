@@ -1,0 +1,7 @@
+pcfg,metrica,n,media,desv,ic_inf,ic_sup
+aprendida,top1,5,1.0,0.0,1.0,1.0
+aprendida,en_k,5,1.0,0.0,1.0,1.0
+aprendida,rango_reciproco,5,1.0,0.0,1.0,1.0
+uniforme,top1,5,0.8428571428571429,0.0,0.8428571428571429,0.8428571428571429
+uniforme,en_k,5,1.0,0.0,1.0,1.0
+uniforme,rango_reciproco,5,0.9214285714285714,0.0,0.9214285714285714,0.9214285714285714
