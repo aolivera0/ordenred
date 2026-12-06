@@ -1,3 +1,156 @@
 % Modelos de n-gramas, suavizado y corrección por canal ruidoso. Autor: rol 3. Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
-\subsection{Modelos de n-gramas, suavizado y corrección por canal ruidoso}\label{sec:marco-ngramas}
-\pendiente{Rol 3: modelo de n-gramas como cadena de Markov (§24.1 de \aima), estimación MLE, perplejidad, suavizado de Laplace, \emph{backoff} e interpolación lineal (cómo se eligen los $\lambda$ en \codigo{dev}), y el corrector de canal ruidoso $\hat w = \argmax_w \prob(w)\,\prob(x\mid w)$. Incluir un ejemplo numérico pequeño (el mismo de la guía de sustentación). ≈ 3 págs.}
+\subsection{Modelos de \texorpdfstring{$n$}{n}-gramas, suavizado y corrección por canal ruidoso}\label{sec:marco-ngramas}
+
+Un modelo estadístico del lenguaje asigna una distribución de probabilidad sobre secuencias de símbolos
+$W = (w_1, w_2, \dots, w_m)$ \cite{aima,jurafsky}. En \textbf{OrdenRed}, estos modelos cumplen dos funciones
+complementarias: (1)~asignar verosimilitud contextual a secuencias de palabras o terminales sintácticos
+(\codigo{unidad = \dq{}palabra\dq{}}), y (2)~modelar la estructura ortográfica de las palabras válidas mediante
+secuencias de caracteres (\codigo{unidad = \dq{}caracter\dq{}}), siguiendo respectivamente las secciones §24.1.2
+y §24.1.3 de \aima.
+
+\subsubsection{Modelos de \texorpdfstring{$n$}{n}-gramas como cadenas de Markov}
+
+Por la regla de la cadena de la probabilidad, la probabilidad conjunta de una secuencia delimitada con marcas de
+inicio \codigo{<s>} y fin \codigo{</s>} se factoriza exactamente como:
+\begin{equation}\label{eq:regla-cadena-ngramas}
+  \prob(w_1, \dots, w_m, \text{\codigo{</s>}})
+  = \prod_{i=1}^{m+1} \prob(w_i \mid w_1, \dots, w_{i-1}),
+\end{equation}
+donde $w_{m+1} = \text{\codigo{</s>}}$ y se anteponen $n-1$ símbolos \codigo{<s>} al comienzo de cada orden para
+que todas las transiciones dispongan de un contexto de longitud uniforme. Dado que estimar probabilidades
+condicionadas sobre historiales arbitrariamente largos es intratable por dispersión de datos, el modelo de
+$n$-gramas introduce la \textbf{suposición de Markov de orden $n-1$}: la probabilidad de la palabra actual
+depende únicamente de las $n-1$ palabras inmediatamente anteriores:
+\begin{equation}\label{eq:markov-ngrama}
+  \prob(w_i \mid w_1, \dots, w_{i-1}) \approx \prob(w_i \mid w_{i-n+1}, \dots, w_{i-1}).
+\end{equation}
+En particular, para $n = 1$ se obtiene un modelo de unigramas (tokens independientes), para $n = 2$ un modelo de
+bigramas y para $n = 3$ un modelo de trigramas, que es el orden empleado por defecto en OrdenRed. Para evitar
+subdesbordamiento numérico (\emph{underflow}) al multiplicar probabilidades pequeñas, todas las operaciones se
+realizan en logaritmo natural:
+\begin{equation}\label{eq:logprob-ngrama}
+  \log \prob(w_1, \dots, w_m, \text{\codigo{</s>}})
+  = \sum_{i=1}^{m+1} \log \prob(w_i \mid w_{i-n+1}, \dots, w_{i-1}),
+\end{equation}
+convirtiendo el producto en suma y representando la probabilidad cero con $-\infty$.
+
+\subsubsection{Estimación por máxima verosimilitud, \texorpdfstring{\codigo{<UNK>}}{<UNK>} y perplejidad}
+
+La estimación por máxima verosimilitud (MLE) calcula las probabilidades directamente mediante frecuencias
+relativas observadas en el corpus de entrenamiento:
+\begin{equation}\label{eq:mle-ngrama}
+  \prob_{\text{MLE}}(w_i \mid w_{i-n+1}^{i-1}) = \frac{c(w_{i-n+1}^{i})}{c(w_{i-n+1}^{i-1})},
+\end{equation}
+donde $w_a^b$ denota la subsecuencia $(w_a, \dots, w_b)$ y $c(\cdot)$ su conteo en entrenamiento.
+
+Para manejar palabras fuera del vocabulario (\emph{out-of-vocabulary}, OOV) sin anular la probabilidad de toda
+la oración, se define un umbral de frecuencia mínima en entrenamiento (\aima~§24.1.4): los símbolos con conteo
+inferior al umbral se reemplazan por el símbolo especial \codigo{<UNK>}, y si \codigo{<UNK>} no llega a
+observarse explícitamente en entrenamiento, se reserva masa probabilística positiva para él en la distribución
+base de unigramas.
+
+La calidad intrínseca de un modelo del lenguaje sobre un conjunto de prueba $W = \{S_1, \dots, S_K\}$ con
+$M = \sum_{j=1}^K (|S_j| + 1)$ símbolos predichos (incluyendo cada \codigo{</s>}) se mide mediante la
+\textbf{perplejidad} (\aima~§24.1.2):
+\begin{equation}\label{eq:perplejidad}
+  \text{PP}(W) = \exp\!\left(-\frac{1}{M}\sum_{j=1}^K \log \prob(S_j)\right).
+\end{equation}
+Intuitivamente, la perplejidad equivale al factor de ramificación promedio ponderado que enfrenta el modelo al
+predecir el siguiente símbolo: una perplejidad menor indica mejor ajuste al lenguaje real.
+
+\subsubsection{Técnicas de suavizado}
+
+Si un $n$-grama de prueba nunca apareció en entrenamiento ($c(w_{i-n+1}^i) = 0$), la estimación MLE asigna
+probabilidad $0$ y la perplejidad diverge a $\infty$. Para redistribuir masa hacia eventos no vistos manteniendo
+una distribución válida ($\sum_{w \in V} \prob(w \mid h) = 1$), OrdenRed implementa los tres métodos clásicos del
+§24.1.4 de \aima:
+
+\begin{enumerate}
+\item \textbf{Suavizado de Laplace (sumar 1):} añade una pseudo-cuenta unitaria a cada continuación posible dentro
+  del vocabulario predecible $V$ (palabras conocidas, \codigo{</s>} y \codigo{<UNK>}):
+  \begin{equation}\label{eq:laplace}
+    \prob_{\text{Laplace}}(w \mid h) = \frac{c(h, w) + 1}{c(h) + |V|}.
+  \end{equation}
+  Aunque es sencillo, en órdenes mayores ($n \ge 3$) con contextos poco frecuentes ($c(h) \ll |V|$) traslada
+  una fracción excesiva de la masa hacia $n$-gramas inexistentes, degradando la perplejidad.
+
+\item \textbf{Retroceso normalizado (\emph{backoff} estilo Katz):} utiliza la estimación de orden superior cuando
+  existe evidencia suficiente y retrocede recursivamente a un contexto más corto $h'$ (descartando la palabra más
+  antigua) cuando $c(h, w) = 0$. Con descuento absoluto $d \in (0, 1)$ ($d = 0{,}5$):
+  \begin{equation}\label{eq:backoff}
+    \prob_{\text{backoff}}(w \mid h) =
+    \begin{cases}
+      \dfrac{c(h, w) - d}{c(h)} & \text{si } c(h, w) > 0, \\[10pt]
+      \alpha(h)\,\prob_{\text{backoff}}(w \mid h') & \text{si } c(h, w) = 0 \text{ y } c(h) > 0, \\[6pt]
+      \prob_{\text{backoff}}(w \mid h') & \text{si } c(h) = 0,
+    \end{cases}
+  \end{equation}
+  donde el factor de normalización $\alpha(h) = \dfrac{d\,|\{v : c(h, v) > 0\}| / c(h)}{1 - \sum_{v : c(h,v) > 0} \prob_{\text{backoff}}(v \mid h')}$
+  garantiza que la suma sobre todo $V$ sea exactamente $1$.
+
+\item \textbf{Interpolación lineal:} combina simultáneamente las estimaciones MLE de todos los órdenes desde $1$
+  hasta $n$:
+  \begin{equation}\label{eq:interpolacion}
+    \prob_{\text{interp}}(w_i \mid w_{i-n+1}^{i-1})
+    = \sum_{k=1}^{n} \lambda_k\,\prob^{(k)}(w_i \mid w_{i-k+1}^{i-1}),
+    \qquad \lambda_k \ge 0,\quad \sum_{k=1}^{n}\lambda_k = 1,
+  \end{equation}
+  donde $\prob^{(k)}$ retrocede a $\prob^{(k-1)}$ si el contexto $w_{i-k+1}^{i-1}$ nunca apareció en
+  entrenamiento, y $\prob^{(1)}$ asegura masa positiva para \codigo{<UNK>}. Los pesos $(\lambda_1, \dots, \lambda_n)$
+  no se ajustan sobre \codigo{train} (donde el optimizador fijaría $\lambda_n = 1$), sino minimizando la
+  perplejidad sobre el conjunto retenido de validación \codigo{dev} mediante búsqueda en rejilla sobre el símplex
+  (paso grueso de $0{,}05$ seguido de refinamiento local de $0{,}01$, manteniendo $\lambda_1 > 0$).
+\end{enumerate}
+
+\subsubsection{Corrector ortográfico por canal ruidoso}
+
+Cuando un token de tipo \codigo{PALABRA} no pertenece al vocabulario conocido (mientras los tokens especiales
+\codigo{IP}, \codigo{CIDR}, \codigo{NUM}, \codigo{RANGO} e \codigo{IFAZ} permanecen intactos para no alterar
+direcciones ni puertos), el corrector aplica el \textbf{modelo de canal ruidoso} (\aima~§24.1.4;
+\cite{kernighan}). Se asume que el usuario pretendía escribir la palabra válida $w \in V$, la cual atravesó un
+canal de tecleo ruidoso que produjo la cadena observada $x$. Por la regla de Bayes, la corrección máxima a
+posteriori (MAP) es:
+\begin{equation}\label{eq:canal-ruidoso}
+  \hat{w} = \argmax_{w \in C(x)} \prob(w \mid \text{contexto})\,\prob(x \mid w)
+  = \argmax_{w \in C(x)} \Bigl[\log\prob(w \mid \text{contexto}) + \log\prob(x \mid w)\Bigr].
+\end{equation}
+El conjunto de candidatos $C(x) = \{w \in V_{\text{corr}} : d_{\text{DL}}(x, w) \le 2\}$ se construye mediante la
+\textbf{distancia de Damerau-Levenshtein} implementada desde cero, que además de inserción, omisión y sustitución
+modela la \emph{transposición} de dos caracteres adyacentes como una única operación. El término de lenguaje
+$\log\prob(w \mid \text{contexto})$ evalúa la ventana local de Markov (contexto izquierdo y los $n-1$ tokens
+derechos) en el modelo de $n$-gramas de palabras, mientras que $\log\prob(x \mid w)$ suma las log-probabilidades
+de las operaciones mínimas de edición que transforman $w$ en $x$, diferenciando sustituciones entre teclas
+vecinas del teclado QWERTY en español ($\prob = 0{,}045$) frente a otras teclas ($\prob = 0{,}015$),
+transposiciones ($\prob = 0{,}035$), omisiones ($\prob = 0{,}030$) e inserciones ($\prob = 0{,}025$). Si
+$C(x) = \emptyset$, la palabra se puntúa con el modelo de $n$-gramas de caracteres y se conserva sin alterar como
+\codigo{<UNK>} para que el HMM la etiquete en la etapa siguiente.
+
+\subsubsection{Ejemplo numérico}
+
+Sobre el mini corpus de cuatro órdenes (\emph{«bloquea el ssh»}, \emph{«bloquea el trafico»}, \emph{«permite el
+http»}, \emph{«permite el ssh»}) con $n = 2$, $M = 16$ tokens predichos y $|V| = 8$, la tabla~\ref{tab:ejemplo-ngramas}
+compara la evaluación de la orden \emph{«bloquea el http»} bajo suavizado de Laplace e interpolación lineal
+($\lambda_2 = 0{,}7$, $\lambda_1 = 0{,}3$, con $P_1(w) = (c(w)+1)/24$).
+
+\begin{table}[htbp]\centering\small
+\caption{Evaluación de \emph{«bloquea el http»} con bigramas: Laplace frente a interpolación lineal ($\lambda_2=0{,}7$, $\lambda_1=0{,}3$).}\label{tab:ejemplo-ngramas}
+\begin{tabularx}{\linewidth}{@{}l c c c c@{}}
+\toprule
+Transición & Conteos $c(h,w)\,/\,c(h)$ & $\prob_{\text{Laplace}}$ & $\prob_{\text{MLE}}$ y $\prob_1$ & $\prob_{\text{interp}}$ \\
+\midrule
+\codigo{bloquea} $\mid$ \codigo{<s>} & $2 / 4$ & $(2+1)/(4+8) = 0{,}2500$ & $0{,}5000$ y $3/24$ & $0{,}3875$ \\
+\codigo{el} $\mid$ \codigo{bloquea}  & $2 / 2$ & $(2+1)/(2+8) = 0{,}3000$ & $1{,}0000$ y $5/24$ & $0{,}7625$ \\
+\codigo{http} $\mid$ \codigo{el}     & $1 / 4$ & $(1+1)/(4+8) = 0{,}1667$ & $0{,}2500$ y $2/24$ & $0{,}2000$ \\
+\codigo{</s>} $\mid$ \codigo{http}   & $1 / 1$ & $(1+1)/(1+8) = 0{,}2222$ & $1{,}0000$ y $5/24$ & $0{,}7625$ \\
+\midrule
+\multicolumn{2}{l}{Producto $\prob(\text{secuencia})$ y perplejidad $\text{PP}$} & $\mathbf{0{,}002778}$ ($\text{PP}=4{,}36$) & --- & $\mathbf{0{,}045059}$ ($\text{PP}=2{,}17$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La interpolación concentra $16{,}2\times$ más probabilidad y reduce la perplejidad a la mitad ($2{,}17$ frente a
+$4{,}36$) porque no reparte la masa de contextos pequeños entre todas las $|V|$ palabras no vistas. De modo
+análogo, al corregir \emph{«bloqea el ssh»} con canal ruidoso, \codigo{bloquea} ($d_{\text{DL}}=1$, una omisión)
+obtiene $\log\prob_{\text{ctx}} + \log\prob_{\text{canal}} = -2{,}9957 - 3{,}8143 = -6{,}8100$, superando por amplio
+margen a \codigo{bloquear} ($d_{\text{DL}}=2$, puntuación $-11{,}0405$) y descartando \codigo{borra}
+($d_{\text{DL}}=3 > 2$).

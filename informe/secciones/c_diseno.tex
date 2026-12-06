@@ -215,16 +215,28 @@ funcion VITERBI(w[0..n-1], restricciones):
 Complejidad: $O(n\,T^2)$ con $T$ etiquetas. Una palabra no vista se emite por su firma
 (\codigo{<UNK-DIG>}, \codigo{<UNK-sufijo>} o \codigo{<UNK>}).
 
-\paragraph{Corrector de canal ruidoso (rol 3).} \pendiente{Rol 3: reemplazar este pseudocódigo de diseño
-(tomado de DIVISION\_DE\_TRABAJO.md §3) por el de \codigo{corrector.py} cuando esté implementado.}
+\paragraph{Corrector de canal ruidoso (rol 3).} Resumen de \codigo{Corrector.corregir} (\codigo{src/ordenred/corrector.py};
+\aima~§24.1.2--24.1.4). Para cada palabra fuera del vocabulario se evalúa la ventana local de Markov en el
+modelo de palabras y el costo mínimo de edición por canal ruidoso.
 \begin{lstlisting}
 funcion CORREGIR(tokens):
-    para cada token de tipo PALABRA que no esta en el vocabulario:
-        C <- {w en vocabulario : distancia_Damerau_Levenshtein(token, w) <= 2}
-        si C vacio: usar el modelo de caracteres para puntuar la palabra
-        si no:
-            w* <- argmax_{w en C} [ log P(w | contexto) + log P(token | w) ]
-                 # P(w | contexto): n-gramas de palabras; P(token | w): por tipo de edicion
-            reemplazar token por w*; anotar (token, w*, log P)
-    los tokens IP, CIDR, NUM, RANGO e IFAZ nunca se corrigen
+    corregidos <- []; cambios <- []
+    para cada i, tok en enumerar(tokens):
+        si tok.tipo != "PALABRA" o tok.forma en vocabulario:
+            agregar tok a corregidos; continuar
+        C <- {w en vocabulario : |len(w) - len(tok.forma)| <= 2 y distancia_DL(tok.forma, w) <= 2}
+        si C vacio:
+            _ <- LM_CARACTERES.logprob(caracteres(tok.forma))
+            agregar tok a corregidos; continuar
+        para cada w en C:
+            lp_canal <- LOGPROB_EDICION(tok.forma, w)          # QWERTY, omision, insercion, transposicion
+            lp_ctx <- suma de LM_PALABRAS sobre ventana [i-(n-1) .. i+(n-1)] con w en posicion i
+            score(w) <- lp_ctx + lp_canal                      # desempate con LM_CARACTERES(w)
+        w* <- argmax_{w en C} score(w)
+        agregar Token(w*, w*, "PALABRA") a corregidos
+        agregar (tok.forma, w*, score(w*)) a cambios
+    devolver corregidos, cambios
 \end{lstlisting}
+Complejidad: $O(|V_{\text{cand}}|\,L^2 + |C|\,n)$ por palabra desconocida de longitud $L$, donde
+$|V_{\text{cand}}|$ son las palabras del vocabulario con diferencia de longitud $\le 2$. Los tokens \codigo{IP},
+\codigo{CIDR}, \codigo{NUM}, \codigo{RANGO} e \codigo{IFAZ} nunca se modifican.

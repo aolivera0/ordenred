@@ -1,0 +1,16 @@
+suavizado,conjunto,semilla,perplejidad
+laplace,test,0,13.054221324364434
+backoff,test,0,5.925186630943221
+interpolacion,test,0,6.060926595899197
+laplace,test,1,13.054221324364434
+backoff,test,1,5.925186630943221
+interpolacion,test,1,6.060926595899197
+laplace,test,2,13.054221324364434
+backoff,test,2,5.925186630943221
+interpolacion,test,2,6.060926595899197
+laplace,test,3,13.054221324364434
+backoff,test,3,5.925186630943221
+interpolacion,test,3,6.060926595899197
+laplace,test,4,13.054221324364434
+backoff,test,4,5.925186630943221
+interpolacion,test,4,6.060926595899197

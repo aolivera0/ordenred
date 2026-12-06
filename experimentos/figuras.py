@@ -339,10 +339,11 @@ def figura_e2_ruido(resumen: list[dict], directorio: Path) -> list[Path]:
         ax.set_ylim(0, 1.05)
         _porcentaje(ax)
     ejes[0].set_ylabel("Exactitud")
-    ejes[0].legend(loc="lower left")
+    handles, labels = ejes[0].get_legend_handles_labels()
     fig.suptitle("E2 · Ruido tipográfico (media e IC 95 %)", x=0.02, ha="left",
                  fontsize=10, fontweight="bold", color=TINTA)
-    fig.tight_layout()
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, -0.02), ncol=2)
+    fig.tight_layout(rect=(0, 0.08, 1, 0.96))
     return _guardar(fig, directorio, "e2_ruido")
 
 
@@ -351,29 +352,56 @@ def figura_e2_perplejidad(resumen: list[dict], directorio: Path) -> list[Path]:
     conjuntos = list(dict.fromkeys(f["conjunto"] for f in resumen))
     suavizados = [s for s in NOMBRE_SUAVIZADO if any(f["suavizado"] == s for f in resumen)]
     fig, ax = plt.subplots(figsize=(ANCHO_COLUMNA * 0.62, 2.8))
-    ancho = min(0.7 / max(1, len(suavizados)), 0.24)
-    for i, suav in enumerate(suavizados):
-        xs, ys, err = [], [], [[], []]
-        for j, conj in enumerate(conjuntos):
+
+    if len(conjuntos) == 1:
+        conj = conjuntos[0]
+        xs, ys, err, colores = [], [], [[], []], []
+        for i, suav in enumerate(suavizados):
             f = _serie(resumen, "perplejidad", suavizado=suav, conjunto=conj)
             if not f:
                 continue
             m, lo, hi = num(f[0]["media"]), num(f[0]["ic_inf"]), num(f[0]["ic_sup"])
-            xs.append(j + (i - (len(suavizados) - 1) / 2) * (ancho + 0.03))
+            xs.append(len(xs))
             ys.append(m)
             err[0].append(0 if math.isnan(lo) else m - lo)
             err[1].append(0 if math.isnan(hi) else hi - m)
-        ax.bar(xs, ys, width=ancho, color=CATEGORICOS[i], label=NOMBRE_SUAVIZADO[suav],
-               edgecolor=SUPERFICIE, linewidth=1)
-        ax.errorbar(xs, ys, yerr=err, fmt="none", ecolor=TINTA_2, elinewidth=1, capsize=2.5)
+            colores.append(CATEGORICOS[i])
+        ax.bar(xs, ys, width=0.5, color=colores, edgecolor=SUPERFICIE, linewidth=1)
+        if any(e > 0 for e in err[0] + err[1]):
+            ax.errorbar(xs, ys, yerr=err, fmt="none", ecolor=TINTA_2, elinewidth=1, capsize=2.5)
         for x, y, e in zip(xs, ys, err[1]):
-            ax.text(x, y + e + 0.02 * max(ys), f"{y:.0f}", ha="center", va="bottom", fontsize=7.5, color=TINTA_2)
-    ax.set_xticks(range(len(conjuntos)), conjuntos)
+            ax.text(x, y + e + 0.02 * max(ys), f"{y:.2f}".replace(".", ","),
+                    ha="center", va="bottom", fontsize=8, color=TINTA_2)
+        ax.set_xticks(xs, [NOMBRE_SUAVIZADO[s] for s in suavizados])
+        ax.set_xlabel("Suavizado (n = 3)")
+        ax.set_title(f"E2 · Perplejidad de los trigramas en {conj}")
+    else:
+        ancho = min(0.7 / max(1, len(suavizados)), 0.24)
+        for i, suav in enumerate(suavizados):
+            xs, ys, err = [], [], [[], []]
+            for j, conj in enumerate(conjuntos):
+                f = _serie(resumen, "perplejidad", suavizado=suav, conjunto=conj)
+                if not f:
+                    continue
+                m, lo, hi = num(f[0]["media"]), num(f[0]["ic_inf"]), num(f[0]["ic_sup"])
+                xs.append(j + (i - (len(suavizados) - 1) / 2) * (ancho + 0.03))
+                ys.append(m)
+                err[0].append(0 if math.isnan(lo) else m - lo)
+                err[1].append(0 if math.isnan(hi) else hi - m)
+            ax.bar(xs, ys, width=ancho, color=CATEGORICOS[i], label=NOMBRE_SUAVIZADO[suav],
+                   edgecolor=SUPERFICIE, linewidth=1)
+            if any(e > 0 for e in err[0] + err[1]):
+                ax.errorbar(xs, ys, yerr=err, fmt="none", ecolor=TINTA_2, elinewidth=1, capsize=2.5)
+            for x, y, e in zip(xs, ys, err[1]):
+                ax.text(x, y + e + 0.02 * max(ys), f"{y:.2f}".replace(".", ","),
+                        ha="center", va="bottom", fontsize=7.5, color=TINTA_2)
+        ax.set_xticks(range(len(conjuntos)), conjuntos)
+        ax.set_title("E2 · Perplejidad de los trigramas")
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=len(suavizados), fontsize=8, handlelength=1.2)
+
     ax.grid(axis="x", visible=False)
     ax.set_ylabel("Perplejidad (menor es mejor)")
-    ax.set_title("E2 · Perplejidad de los trigramas")
-    ax.legend(loc="upper left")
-    ax.margins(y=0.12)
+    ax.margins(y=0.14)
     return _guardar(fig, directorio, "e2_perplejidad")
 
 
