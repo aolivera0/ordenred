@@ -24,7 +24,7 @@ No suba documentos de identidad al repositorio. Esta tabla se llena en una copia
 ## 2. Lista de verificación antes de enviar
 
 **PDF y contenido**
-- [ ] `informe/main.tex` compila con `\pendientesfalse`: la compilación falla si queda algún `\pendiente`.
+- [x] `informe/main.tex` compila con `\pendientesfalse`: la compilación falla si queda algún `\pendiente`.
 - [ ] `latexmk -pdf main.tex` compila sin advertencias.
 - [ ] El PDF cubre los literales a–f:
   - marco teórico;
@@ -39,7 +39,7 @@ No suba documentos de identidad al repositorio. Esta tabla se llena en una copia
   ```
   PYTHONPATH=src python3 experimentos/runner.py todos --semillas 5 --figuras
   ```
-- [ ] El hash de `experimentos-v1` está anotado en §6.1.
+- [x] El hash de `experimentos-v1` (`173785414297`) está anotado en §4.1 y §6.1.
 
 **Código y paquete**
 - [ ] `python3 -m unittest` pasa en limpio (también con `docker compose run --rm ordenred`).
