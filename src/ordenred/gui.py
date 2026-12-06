@@ -29,6 +29,14 @@ from .presentacion import (
 FUENTE = ("TkDefaultFont", 10)
 FUENTE_MONO = ("TkFixedFont", 10)
 FUENTE_NODO = ("TkDefaultFont", 10, "bold")
+ALTO_BARRA = 17  # píxeles por intención en el gráfico de barras
+
+
+def tamano_ventana(ancho_pantalla: int, alto_pantalla: int) -> str:
+    """Geometría inicial: 1280 × 840 si cabe; si no, lo que deja la pantalla sin barras del sistema."""
+    ancho = max(900, min(1280, ancho_pantalla - 40))
+    alto = max(560, min(840, alto_pantalla - 110))
+    return f"{ancho}x{alto}"
 
 
 def fabrica_por_omision(config: dict):
@@ -50,7 +58,8 @@ class AplicacionOrdenRed:
         self._pipelines: dict[tuple, object] = {}
         self.resultado = None
         raiz.title("OrdenRed · órdenes en español → reglas de firewall")
-        raiz.geometry("1280x840")
+        raiz.geometry(tamano_ventana(raiz.winfo_screenwidth(), raiz.winfo_screenheight()))
+        raiz.minsize(900, 560)
 
         # --- Fila superior: orden y opciones ---------------------------------------------------------
         arriba = ttk.Frame(raiz, padding=8)
@@ -77,6 +86,11 @@ class AplicacionOrdenRed:
         self.var_hmm = tk.BooleanVar(value=True)
         ttk.Checkbutton(opciones, text="HMM para palabras desconocidas", variable=self.var_hmm).pack(side="left", padx=8)
 
+        # La barra de estado se empaqueta antes que el cuerpo para que nunca quede fuera de la ventana.
+        self.var_estado = tk.StringVar(value="Escriba una orden y pulse «Traducir» (o Enter).")
+        ttk.Label(raiz, textvariable=self.var_estado, relief="sunken", anchor="w", padding=4).pack(
+            side="bottom", fill="x")
+
         cuerpo = ttk.PanedWindow(raiz, orient="horizontal")
         cuerpo.pack(fill="both", expand=True, padx=8, pady=8)
         izquierda = ttk.Frame(cuerpo)
@@ -86,31 +100,31 @@ class AplicacionOrdenRed:
 
         # --- Izquierda: tokens/correcciones, intención, formas lógicas, reglas -----------------------
         ttk.Label(izquierda, text="Orden analizada (correcciones resaltadas)").pack(anchor="w")
-        self.txt_tokens = tk.Text(izquierda, height=3, wrap="word", font=FUENTE)
+        self.txt_tokens = tk.Text(izquierda, height=2, wrap="word", font=FUENTE)
         self.txt_tokens.tag_configure("corregida", underline=True, font=FUENTE_NODO, background="#dddddd")
         self.txt_tokens.tag_configure("especial", foreground="#444444", font=FUENTE_MONO)
         self.txt_tokens.pack(fill="x")
 
         ttk.Label(izquierda, text="P(intención | orden)").pack(anchor="w", pady=(8, 0))
-        self.cv_barras = tk.Canvas(izquierda, height=150, background="white", highlightthickness=1,
+        self.cv_barras = tk.Canvas(izquierda, height=7 * ALTO_BARRA + 10, background="white", highlightthickness=1,
                                    highlightbackground="#999999")
         self.cv_barras.pack(fill="x")
 
         self.txt_fl = self._bloque_copiable(izquierda, "Formas lógicas", 3)
-        self.txt_ipt = self._bloque_copiable(izquierda, "iptables", 3)
-        self.txt_acl = self._bloque_copiable(izquierda, "ACL extendida de Cisco", 3)
+        self.txt_ipt = self._bloque_copiable(izquierda, "iptables", 2)
+        self.txt_acl = self._bloque_copiable(izquierda, "ACL extendida de Cisco", 2)
 
+        # Las advertencias ocupan el espacio que sobre y tienen barra de desplazamiento: en una pantalla
+        # baja (p. ej. 1366 × 768) siguen visibles y se pueden leer completas.
         ttk.Label(izquierda, text="Advertencias").pack(anchor="w", pady=(8, 0))
-        self.txt_adv = tk.Text(izquierda, height=5, wrap="word", font=FUENTE, foreground="#202020")
-        self.txt_adv.pack(fill="both", expand=True)
+        self.txt_adv = self._texto_con_barra(izquierda, 3, FUENTE, fill="both", expand=True)
+        self.txt_adv.configure(foreground="#202020")
 
         # --- Derecha: pestañas con los k mejores árboles ------------------------------------------------
         ttk.Label(derecha, text="Árboles sintácticos (k mejores, del más probable al menos)").pack(anchor="w")
         self.pestanas = ttk.Notebook(derecha)
         self.pestanas.pack(fill="both", expand=True)
 
-        self.var_estado = tk.StringVar(value="Escriba una orden y pulse «Traducir» (o Enter).")
-        ttk.Label(raiz, textvariable=self.var_estado, relief="sunken", anchor="w", padding=4).pack(fill="x")
         self.entrada.focus_set()
 
     # ------------------------------------------------------------------ construcción de bloques
@@ -120,9 +134,20 @@ class AplicacionOrdenRed:
         marco = ttk.Frame(padre)
         marco.pack(fill="x", pady=(8, 0))
         ttk.Label(marco, text=titulo).pack(side="left")
-        texto = tk.Text(padre, height=alto, wrap="word", font=FUENTE_MONO)
+        texto = self._texto_con_barra(padre, alto, FUENTE_MONO, fill="x")
         ttk.Button(marco, text="Copiar", command=lambda: self.copiar(texto)).pack(side="right")
-        texto.pack(fill="x")
+        return texto
+
+    def _texto_con_barra(self, padre, alto: int, fuente, **empaque):
+        """Text con barra vertical: si hay más líneas de las que caben (varias reglas), se desplaza."""
+        tk, ttk = self.tk, self.ttk
+        marco = ttk.Frame(padre)
+        marco.pack(**empaque)
+        texto = tk.Text(marco, height=alto, wrap="word", font=fuente)
+        barra = ttk.Scrollbar(marco, orient="vertical", command=texto.yview)
+        texto.configure(yscrollcommand=barra.set)
+        barra.pack(side="right", fill="y")
+        texto.pack(side="left", fill="both", expand=True)
         return texto
 
     def copiar(self, texto) -> None:
@@ -213,13 +238,13 @@ class AplicacionOrdenRed:
             cv.create_text(10, 20, anchor="w", text="(sin clasificación)", font=FUENTE)
             return
         filas = barras_intencion(prob, largo_max=220)
-        cv.configure(height=max(40, 20 * len(filas) + 10))
+        cv.configure(height=max(40, ALTO_BARRA * len(filas) + 10))
         for j, (clase, p, largo) in enumerate(filas):
-            y = 8 + 20 * j
+            y = 6 + ALTO_BARRA * j
             relleno = "#333333" if clase == ganadora else "#aaaaaa"
-            cv.create_text(8, y + 7, anchor="w", text=clase, font=FUENTE)
-            cv.create_rectangle(100, y, 100 + largo, y + 14, fill=relleno, outline="black")
-            cv.create_text(100 + largo + 6, y + 7, anchor="w", text=f"{p:.3f}", font=FUENTE)
+            cv.create_text(8, y + 6, anchor="w", text=clase, font=FUENTE)
+            cv.create_rectangle(100, y, 100 + largo, y + 12, fill=relleno, outline="black")
+            cv.create_text(100 + largo + 6, y + 6, anchor="w", text=f"{p:.3f}", font=FUENTE)
 
     def _pestana_arbol(self, i: int, arbol) -> None:
         tk, ttk = self.tk, self.ttk
