@@ -1,9 +1,52 @@
 % Conclusiones y trabajo futuro (≈ 1 pág.). Autor: rol 7; aportan todos.
-\pendiente{Rol 7, al cerrar los resultados: tres a cinco conclusiones, cada una respaldada por una figura
-o tabla de la sección~\ref{sec:escenarios}; qué técnicas del capítulo 24 resultaron decisivas y cuáles
-marginales; limitaciones.}
+OrdenRed muestra que las técnicas probabilísticas del capítulo 24 de \aima, implementadas desde cero, bastan para
+traducir órdenes en español a reglas de \emph{firewall} ejecutables, siempre que las órdenes caigan dentro de
+la gramática. De los cinco escenarios se desprenden cinco conclusiones.
 
-\paragraph{Trabajo futuro.} \pendiente{p.\,ej.\ PCFG lexicalizada para resolver las ambigüedades de
-adjunción de E3; ampliar la gramática con lo que más falló en \codigo{humano}; propagar la confianza del
-HMM al CYK en lugar de fijar $\log \prob = 0$ para la etiqueta propuesta; más dialectos de reglas
-(\emph{nftables}, \emph{pf}).}
+\begin{enumerate}
+\item \textbf{Con órdenes bien escritas, el sistema es exacto.} En las 750 órdenes de \codigo{test} el árbol,
+  las formas lógicas y las reglas de iptables y ACL coinciden con el oro en el 100\,\% de los casos
+  (figura~\ref{fig:e1}). Componer la regla desde el árbol, y no desde el clasificador, hace que los errores
+  de intención no lleguen a la salida (tabla~\ref{tab:e1-fallas}).
+\item \textbf{El corrector de canal ruidoso es la técnica que más aporta a la robustez.} Con un 5\,\% de
+  caracteres alterados, la regla exacta pasa del 45,5\,\% sin corrector al 97,4\,\% con él, y con un 20\,\% del
+  4,6 al 69,7\,\% (figura~\ref{fig:e2-ruido}). El suavizado importa: Laplace duplica la perplejidad de
+  \emph{backoff} e interpolación (figura~\ref{fig:e2-perplejidad}).
+\item \textbf{Las probabilidades aprendidas resuelven la ambigüedad del corpus, pero también la estructura
+  sola ayuda.} La PCFG estimada del \emph{treebank} pone la lectura de oro en primer lugar en el 100\,\% de las
+  órdenes ambiguas, y una PCFG uniforme, en el 84\,\% (figura~\ref{fig:e3}). Los errores restantes de la uniforme
+  son léxicos (la preposición «de»), no de adjunción. El 100\,\% refleja en parte que \codigo{train} y
+  \codigo{test} siguen la misma convención.
+\item \textbf{En un dominio de vocabulario cerrado, el modelo discriminativo gana siempre.} La regresión
+  logística supera a Naive Bayes con cualquier tamaño de entrenamiento, por 7 puntos con el 10\,\% de
+  \codigo{train} (figura~\ref{fig:e4-curvas}). El HMM etiqueta bien dos tercios de las palabras desconocidas
+  frente a un quinto de la línea base, y esa ganancia viene entera del contexto (figura~\ref{fig:e4-hmm}).
+\item \textbf{El CYK escala mejor que su cota de peor caso.} El tiempo crece como $n^{1{,}8}$ a $n^{2{,}3}$,
+  no como $n^3$, porque solo se llenan las celdas que son constituyentes, y una orden real se analiza en menos
+  de medio milisegundo (figura~\ref{fig:e5}).
+\end{enumerate}
+
+\paragraph{Técnicas decisivas y marginales.} Resultaron decisivas la PCFG con el CYK y la gramática
+aumentada, que producen la regla, y el corrector de canal ruidoso, sin el cual el sistema no tolera un error
+de tecleo. Resultaron marginales en esta arquitectura los clasificadores de intención, porque la acción ya la
+da el verbo, y el HMM, que solo rescata palabras funcionales: a una palabra de contenido desconocida le da la
+categoría correcta, pero la semántica no puede asignarle un valor (§\ref{sec:discusion}).
+
+\paragraph{Limitaciones.} El sistema solo traduce lo que la gramática genera: órdenes como «bloquea tcp 80
+desde 10.0.0.0/8», sin la palabra «puerto», o con negación («no permitas ssh\ldots»), quedan sin análisis.
+La PCFG no ve las palabras al elegir una adjunción. La ACL de Cisco no incluye la interfaz, que en IOS se
+aplica aparte. Y la evaluación se hizo sobre un corpus sintético generado con la misma gramática, sin el
+conjunto de órdenes escritas por personas que habría medido la cobertura real.
+
+\paragraph{Trabajo futuro.}
+\begin{itemize}
+\item Recoger y anotar el conjunto \codigo{humano} y ampliar la gramática con las construcciones que más
+  fallen en él (puertos sin la palabra «puerto», negación, abreviaturas).
+\item Una PCFG lexicalizada, que condicione cada regla a la palabra núcleo, para las adjunciones que dependen
+  del léxico, y un \emph{treebank} que sí contenga complementos del sustantivo.
+\item Propagar la confianza del HMM al CYK en lugar de fijar $\log \prob = 0$ para la etiqueta propuesta, y
+  dejar que la semántica busque en la tabla de objetos el valor más cercano a una palabra de contenido
+  desconocida, como hace el corrector.
+\item Un modelo de errores entrenado con errores de tecleo reales, y más dialectos de salida
+  (\emph{nftables}, \emph{pf}).
+\end{itemize}

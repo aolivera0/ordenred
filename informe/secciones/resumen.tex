@@ -1,21 +1,21 @@
-% Resumen (≤ 250 palabras). Edita: rol 7. Las cifras entre \pendiente se llenan al correr E1–E5.
+% Resumen (≤ 250 palabras). Edita: rol 7. Cifras de f_escenarios.tex (E1–E5, cinco semillas).
 \begin{abstract}
 \noindent
 Configurar un \emph{firewall} exige traducir una intención («bloquea el SSH desde la red de invitados») a
-la sintaxis exacta de cada equipo, una tarea repetitiva y propensa a errores. Este trabajo presenta
+la sintaxis exacta de cada equipo, una tarea propensa a errores. Este trabajo presenta
 OrdenRed, un traductor de órdenes en español a reglas de iptables y a listas de control de acceso
-extendidas de Cisco, construido con las técnicas probabilísticas del capítulo 24 de Russell y Norvig. La
-orden se tokeniza y se corrige con un modelo de canal ruidoso sobre n-gramas suavizados; un clasificador
-(Naive Bayes y regresión logística) estima la intención; un modelo oculto de Markov con el algoritmo de
-Viterbi etiqueta las palabras desconocidas; un analizador CYK probabilístico sobre una gramática libre de
-contexto cuyas probabilidades se estiman por máxima verosimilitud a partir de un \emph{treebank} sintético
-devuelve los $k$ árboles más probables; y una gramática aumentada los convierte en formas lógicas y
-estas en reglas. Todos los algoritmos se implementaron desde cero en Python con NumPy. Se evaluó el
-sistema en cinco escenarios con cinco semillas e intervalos de confianza del 95\,\%: órdenes limpias
-(\pendiente{E1: exactitud de la regla en test y en humano}), ruido tipográfico de hasta el 20\,\%
-(\pendiente{E2: cuánto recupera el corrector}), ambigüedad estructural (\pendiente{E3: top-1 aprendida vs.\
-uniforme}), tamaño del entrenamiento y palabras desconocidas (\pendiente{E4}) y escalabilidad del CYK
-(\pendiente{E5: exponente empírico}). \pendiente{Una frase de conclusión.}
+extendidas de Cisco, construido con las técnicas probabilísticas del capítulo 24 de Russell y Norvig,
+implementadas desde cero en Python. Un corrector de canal ruidoso sobre n-gramas suavizados repara
+los errores de tecleo; Naive Bayes y regresión logística estiman la intención; un modelo oculto de Markov
+con Viterbi etiqueta las palabras desconocidas; un analizador CYK sobre una gramática probabilística
+estimada de un \emph{treebank} devuelve los árboles más probables, y una gramática aumentada los convierte
+en formas lógicas y reglas. En cinco escenarios, con intervalos de confianza del 95\,\% sobre cinco semillas,
+el sistema reprodujo el 100\,\% de las reglas de 750 órdenes de prueba; con un 5\,\% de caracteres alterados,
+el corrector elevó la regla exacta del 45,5 al 97,4\,\%; la gramática aprendida eligió la lectura correcta en
+todas las órdenes ambiguas, frente al 84\,\% con probabilidades uniformes; la regresión logística superó a
+Naive Bayes con cualquier tamaño de entrenamiento; y el tiempo del CYK creció como $n^{1{,}8}$ a $n^{2{,}3}$, por debajo
+de su cota cúbica. Las técnicas del capítulo bastan para un dominio cerrado; la cobertura de órdenes escritas por
+personas queda como la principal pregunta abierta.
 
 \medskip\noindent\textbf{Palabras clave:} procesamiento de lenguaje natural, gramáticas libres de contexto
 probabilísticas, CYK, modelos ocultos de Markov, n-gramas, \emph{firewall}.
