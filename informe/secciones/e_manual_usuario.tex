@@ -31,8 +31,9 @@ en Linux y macOS anteponga \codigo{PYTHONPATH=src}; en PowerShell ejecute antes
 
 \paragraph{Con Docker.} Si prefiere no instalar nada, \codigo{docker compose build} construye la imagen y
 \codigo{docker compose run --rm ordenred} corre las pruebas; cualquier otro comando se agrega al final, por
-ejemplo \codigo{docker compose run --rm ordenred python -m ordenred.cli traducir \dq{}bloquea ssh\dq{}}. La interfaz
-gráfica no está disponible dentro del contenedor.
+ejemplo
+\begin{center}\codigo{docker compose run --rm ordenred python -m ordenred.cli traducir \dq{}bloquea ssh\dq{}}\end{center}
+La interfaz gráfica no está disponible dentro del contenedor.
 
 \paragraph{Entrenar los modelos.} La primera vez, y cada vez que cambie el corpus o la gramática:
 \begin{lstlisting}

@@ -1,3 +1,137 @@
-% Gramáticas libres de contexto probabilísticas y el algoritmo CYK. Autor: rol 1. Reemplace los \pendiente por el texto; mantenga la etiqueta \label.
+% Gramáticas libres de contexto probabilísticas y el algoritmo CYK. Autor: rol 1 (borrador redactado por el rol 7; revisar).
 \subsection{Gramáticas libres de contexto probabilísticas y el algoritmo CYK}\label{sec:marco-pcfg}
-\pendiente{Rol 1: definición de PCFG, probabilidad de un árbol, forma normal de Chomsky y reglas unarias, estimación de la PCFG desde un \emph{treebank} (MLE con suavizado), algoritmo CYK probabilístico con su complejidad $O(n^3|G|)$, extensión a los $k$ mejores árboles y limitaciones de la independencia de contexto (ambigüedad de adjunción). Incluir el pseudocódigo o remitir a §\ref{sec:diseno}. ≈ 3 págs.}
+
+El clasificador de la §\ref{sec:marco-clasificacion} dice \emph{qué} quiere hacer el usuario, pero una regla de
+\emph{firewall} necesita además \emph{sobre qué}: qué servicio, desde dónde, hacia dónde, por qué interfaz. Esa
+información está en la \textbf{estructura} de la orden, en qué palabras van juntas y qué complemento modifica a
+qué. \aima\ la modela con una gramática libre de contexto probabilística (§24.2) y la recupera con el algoritmo
+CYK (§24.3) \cite{aima,younger}.
+
+\subsubsection{Definición y probabilidad de un árbol}
+
+Una gramática libre de contexto es una tupla $G = (N, \Sigma, R, S)$: no terminales $N$ (categorías como
+\codigo{SV}, \codigo{SN}, \codigo{SP}), terminales $\Sigma$ (las palabras), reglas $R$ de la forma $A \to \beta$
+con $A \in N$ y $\beta \in (N \cup \Sigma)^{+}$, y un símbolo inicial $S$. Una \textbf{PCFG} añade a cada regla
+una probabilidad condicionada a su lado izquierdo,
+\begin{equation}\label{eq:pcfg-norma}
+  \prob(A \to \beta) = \prob(\beta \mid A), \qquad \sum_{\beta} \prob(A \to \beta) = 1 \quad \text{para cada } A \in N,
+\end{equation}
+de modo que la gramática es un \textbf{proceso de ramificación}: partiendo de $S$, cada no terminal elige de
+forma independiente cómo reescribirse. La probabilidad de un árbol $T$ es el producto de las probabilidades de
+las reglas que usa, y la de una oración $x$ es la suma sobre todos sus árboles:
+\begin{equation}\label{eq:prob-arbol}
+  \prob(T) = \prod_{(A \to \beta) \in T} \prob(A \to \beta), \qquad
+  \prob(x) = \sum_{T :\, \text{hojas}(T) = x} \prob(T), \qquad
+  \hat T = \argmax_{T :\, \text{hojas}(T) = x} \prob(T).
+\end{equation}
+El analizador devuelve $\hat T$, el árbol más probable (y, en OrdenRed, los $k$ más probables). La
+factorización de \eqref{eq:prob-arbol} es el \textbf{supuesto de independencia de contexto}: la regla que se
+usa para expandir un nodo no depende de nada fuera de ese nodo, ni de sus vecinos ni de las palabras que cubre.
+Es el análogo, en árboles, del supuesto de Markov de los n-gramas, y es lo que hace posible la programación
+dinámica.
+
+\paragraph{La gramática de OrdenRed.} \codigo{src/ordenred/gramatica/reglas.pcfg} tiene 41 no terminales, 38
+reglas binarias, 12 unarias y 153 léxicas. Los terminales no son las palabras crudas sino los
+\codigo{Token.terminal} del tokenizador (contrato C1): «10.0.0.0/8» llega como \codigo{<CIDR>} y «eth0» como
+\codigo{<IFAZ>}, así que el léxico no crece con cada dirección nueva. Las 28 categorías preterminales
+(\codigo{VACC} para los verbos de acción, \codigo{SERV} para los servicios, \codigo{PORIG} y \codigo{PDEST} para
+las preposiciones de origen y de destino, \codigo{DIR} para las direcciones\ldots) son a la vez el conjunto de
+etiquetas del HMM de la §\ref{sec:marco-clasificacion}.
+
+\paragraph{Forma normal de Chomsky y reglas unarias.} CYK exige que cada regla sea \emph{binaria},
+$A \to B\,C$, o \emph{léxica}, $A \to w$ (forma normal de Chomsky, FNC). Toda gramática libre de contexto se
+puede llevar a FNC sin cambiar el lenguaje que genera, pero la conversión introduce símbolos artificiales que
+desfiguran los árboles. OrdenRed escribe la gramática directamente en un formato casi FNC (contrato C2) que
+admite además reglas \emph{unarias} $A \to B$ entre no terminales (por ejemplo \codigo{S → SV} o
+\codigo{SN → SERV}). Para no perderlas, después de llenar cada celda el analizador aplica una \textbf{clausura
+unaria}: si $B$ cubre el tramo con probabilidad $p$ y existe $A \to B$, entonces $A$ también lo cubre, con
+probabilidad $\prob(A \to B)\cdot p$. Esto se repite hasta que no aparezca ninguna derivación nueva entre las
+mejores.
+
+\subsubsection{Estimación desde un \emph{treebank}}
+
+Las probabilidades no se escriben a mano: se aprenden de un \emph{treebank}, un corpus de oraciones con su árbol
+correcto (§24.3.2). En OrdenRed son los árboles de oro de \codigo{datos/train.jsonl} (3\,500 órdenes). La
+verosimilitud del \emph{treebank} es $\prod_{T} \prob(T) = \prod_{A \to \beta} \prob(A \to \beta)^{c(A \to \beta)}$,
+donde $c(A \to \beta)$ es el número de veces que se usó la regla. Maximizarla con la restricción
+\eqref{eq:pcfg-norma} para cada $A$ (por multiplicadores de Lagrange, igual que en una distribución multinomial)
+da la frecuencia relativa:
+\begin{equation}\label{eq:pcfg-mle}
+  \hat\prob_{\text{MLE}}(A \to \beta) = \frac{c(A \to \beta)}{c(A)}, \qquad
+  \hat\prob_{\alpha}(A \to \beta) = \frac{c(A \to \beta) + \alpha}{c(A) + \alpha\,|R_A|},
+\end{equation}
+donde $c(A) = \sum_\beta c(A \to \beta)$ y $|R_A|$ es el número de reglas de $A$. La segunda expresión es el
+\textbf{suavizado aditivo}: con la MLE pura una regla que no aparece en el \emph{treebank} recibe probabilidad 0 y
+desaparece de la gramática, y una orden que la necesite se queda sin análisis. Con $\alpha > 0$ las reglas no
+vistas conservan algo de masa. \codigo{PCFG.estimar\_desde\_treebank} usa $\alpha = 1$ al entrenar el sistema y
+$\alpha = 0{,}5$ en E3. Por ejemplo, el verbo con su objeto se reescribe en el \emph{treebank} como
+\codigo{SV → SV SP} con $\hat\prob = 0{,}594$ (cuando hay un complemento) y como \codigo{SV → VACC SN} con
+$\hat\prob = 0{,}406$.
+
+\subsubsection{El algoritmo CYK probabilístico}
+
+Enumerar todos los árboles de una oración es inviable: con complementos encadenados su número crece como los
+números de Catalan, exponencialmente con la longitud. CYK (Cocke--Younger--Kasami) evita la enumeración por
+\textbf{programación dinámica} sobre los tramos de la oración \cite{younger}. Sea $x = w_1 \dots w_n$ y sea
+$\pi[i, j, A]$ la log-probabilidad del mejor subárbol con raíz $A$ que cubre exactamente $w_i \dots w_j$.
+Gracias a la independencia de contexto, ese mejor subárbol se forma con los mejores subárboles de sus dos hijos,
+lo que da la recurrencia
+\begin{align}
+  \pi[i, i, A] &= \log \prob(A \to w_i), \label{eq:cyk-base}\\
+  \pi[i, j, A] &= \max_{\substack{A \to B\,C \in R \\ i \le m < j}}
+     \Bigl( \log \prob(A \to B\,C) + \pi[i, m, B] + \pi[m+1, j, C] \Bigr), \label{eq:cyk-rec}
+\end{align}
+seguida de la clausura unaria en cada celda. Los tramos se recorren de menor a mayor longitud, de modo que al
+calcular $\pi[i, j, \cdot]$ ya están todos los tramos más cortos. Cada entrada guarda un \textbf{puntero de
+retroceso} (la regla y el punto de corte $m$ que dieron el máximo), y el árbol $\hat T$ se reconstruye bajando
+desde $\pi[1, n, S]$. Se trabaja en logaritmo para que el producto de decenas de probabilidades pequeñas no
+desborde por abajo. El pseudocódigo está en la §\ref{sec:pseudocodigo}. Es el algoritmo de la figura~24.5 de
+\aima.
+
+\paragraph{Complejidad.} Hay $O(n^2)$ tramos $(i, j)$; para cada uno se prueban $O(n)$ puntos de corte y, en cada
+corte, las reglas binarias cuyos hijos aparecen en las dos celdas. El tiempo es por tanto $O(n^3\,|G|)$, con
+$|G|$ el número de reglas binarias, y la memoria es $O(n^2\,|N|)$. El factor cúbico en la longitud es lo que mide
+E5 (§\ref{sec:e5}). Para una orden de 15 tokens hay $\binom{16}{3} = 560$ combinaciones de tramo y corte, y por 38 reglas binarias
+son del orden de $2 \times 10^4$ operaciones: milisegundos.
+
+\paragraph{Los $k$ mejores árboles.} OrdenRed devuelve los $k$ árboles más probables, no solo el mejor, para
+mostrar las lecturas alternativas y medir el rango del árbol correcto en E3. Basta con que cada celda guarde,
+para cada no terminal, una lista ordenada de sus $k$ mejores derivaciones en lugar de una sola. Como la
+probabilidad de un árbol es monótona en la de sus subárboles, la $r$-ésima mejor derivación de $A$ sobre
+$(i, j)$ se arma con derivaciones que están entre las $k$ mejores de cada hijo. Por eso basta combinar las
+$k \times k$ parejas de cada regla y cada corte y quedarse con las $k$ mejores. El costo pasa a
+$O(n^3\,|G|\,k^2 \log k)$. OrdenRed usa $k = 3$ en el \emph{pipeline} y $k = 10$ en E3.
+
+\paragraph{Palabras fuera del léxico.} Si una palabra no tiene regla léxica (un verbo que la gramática no
+conoce), la celda $\pi[i, i, \cdot]$ quedaría vacía y la orden se quedaría sin análisis. En ese caso el HMM de la
+§\ref{sec:marco-clasificacion} propone la categoría de esa posición y el CYK la usa como preterminal con
+$\log \prob = 0$, sin penalizar ninguna lectura.
+
+\subsubsection{Ambigüedad estructural y límites de la independencia de contexto}
+
+La orden «acepta el ping en eth0» tiene dos árboles. En el correcto el complemento «en eth0» modifica al verbo
+(se acepta en la interfaz eth0); en el otro modifica al sustantivo (el ping que está en eth0). Con los \codigo{SN} abreviados:
+\begin{align*}
+  T_1 &= \texttt{(S (SV (SV (VACC acepta) (SN el ping)) (SP (PEN en) (SN eth0))))}, \\
+  T_2 &= \texttt{(S (SV (VACC acepta) (SN (SN el ping) (SP (PEN en) (SN eth0)))))}.
+\end{align*}
+Los dos usan las mismas reglas salvo una: $T_1$ usa \codigo{SV → SV SP} y $T_2$ usa \codigo{SN → SN SP} (ambos
+usan además una vez \codigo{SV → VACC SN}). En el cociente de \eqref{eq:prob-arbol} se cancela todo lo común y
+\begin{equation}\label{eq:cociente-adjuncion}
+  \frac{\prob(T_1)}{\prob(T_2)} = \frac{\prob(\texttt{SV → SV SP})}{\prob(\texttt{SN → SN SP})}
+  = \frac{0{,}594}{1{,}08 \times 10^{-4}} \approx 5\,500,
+\end{equation}
+que coincide con la diferencia de log-probabilidades que da el CYK ($-16{,}08$ frente a $-24{,}70$, es decir,
+$e^{8{,}62}$). La decisión no depende de las palabras: cualquier complemento, en cualquier orden, se adjunta al
+verbo por el mismo margen. Esa es la limitación de fondo de la independencia de contexto, y hay dos razones:
+\begin{itemize}
+\item \textbf{Ceguera léxica.} La probabilidad de una regla no ve las palabras que cubre, así que la PCFG no puede
+  preferir una adjunción para «en eth0» y otra para «de la red de invitados». \aima\ propone las PCFG
+  \emph{lexicalizadas}, en las que cada regla se condiciona también a la palabra núcleo del constituyente, a
+  cambio de muchos más parámetros que estimar.
+\item \textbf{El sesgo del \emph{treebank}.} \codigo{SN → SN SP} tiene probabilidad $1{,}08 \times 10^{-4}$ porque
+  el generador de corpus siempre adjunta los complementos al verbo: la regla nunca aparece en los árboles de oro
+  y conserva solo la masa del suavizado, $1/(c(\texttt{SN}) + 15\alpha)$. Para la semántica de OrdenRed esa
+  preferencia casi siempre es la correcta. Pero también significa que la PCFG aprendida acierta en E3
+  (§\ref{sec:e3}) en parte porque el corpus de prueba se generó con la misma convención.
+\end{itemize}
