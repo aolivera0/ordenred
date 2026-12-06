@@ -172,6 +172,7 @@ duplicar reglas gramaticales, y las direcciones mal formadas (\codigo{10.0.0.256
 rangos invertidos como \codigo{2000-1000}) se degradan a \codigo{PALABRA} para que el resto del sistema las
 gestione como \codigo{<UNK>}.
 
+\begin{sloppypar}\hbadness=10000
 El módulo \codigo{datos/ruido.py} implementa \codigo{agregar\_ruido(texto, tasa, rng)} para el corrector y
 E2: aplica sustitución por tecla vecina sobre una distribución QWERTY en español (incluyendo «ñ»), omisión,
 inserción y transposición con probabilidad \codigo{tasa} por carácter alfabético, dejando intactas todas las
@@ -183,7 +184,9 @@ compatible con C2, marcando \codigo{ambigua} con \codigo{ParserCYK} a $k=2$ y va
 de forma estratificada por intención en 70\,\%/15\,\%/15\,\%. Sus pruebas unitarias y de integración residen
 en \codigo{tests/test\_tokenizador.py}, \codigo{tests/test\_ruido.py}, \codigo{tests/test\_generador\_corpus.py}
 y \codigo{tests/test\_integracion.py} (30 órdenes de punta a punta cubriendo las 7 acciones y coordinación).
+\end{sloppypar}
 
+\begin{sloppypar}\hbadness=10000
 \paragraph{N-gramas y corrector (rol 3).}
 El módulo \codigo{ngramas.py} (M2a, contrato C6) implementa \codigo{ModeloNGramas(n, suavizado=\dq{}laplace\dq{},
 unidad=\dq{}palabra\dq{}, umbral\_unk=1, descuento=0.5)}, compatible con \codigo{n >= 1}, \codigo{unidad} en
@@ -197,8 +200,10 @@ una marca \codigo{</s>}, y mapea a \codigo{<UNK>} los tokens con frecuencia meno
 orden y busca por rejilla en dos etapas (paso $0{,}05$ sobre el símplex seguido de refinamiento $0{,}01$ para
 $n \le 3$, exigiendo $\lambda_1 > 0$) los pesos que maximizan la log-verosimilitud en \codigo{dev}.
 \codigo{logprob(secuencia)} y \codigo{perplejidad(secuencias)} operan en logaritmo natural.
+\end{sloppypar}
 
-El módulo \codigo{corrector.py} (M2b, contrato C6) expone \codigo{distancia\_damerau\_levenshtein(origen, destino)},
+\begin{sloppypar}\hbadness=10000
+El módulo \codigo{corrector.py} (M2b, contrato C6) expone \codigo{distancia\_damerau\_\allowbreak levenshtein(origen, destino)},
 \codigo{logprob\_edicion(escrito, candidato)} y la clase \codigo{Corrector(vocabulario, lm\_palabras,
 lm\_caracteres)}. Indexa el vocabulario por longitud para filtrar rápidamente candidatos a distancia
 Damerau-Levenshtein $\le 2$, puntúa el canal ruidoso $\log\prob(x \mid w)$ por tipo de operación (diferenciando
@@ -207,7 +212,8 @@ vecinos del teclado QWERTY español) y combina con la ventana local $\log\prob(w
 con \codigo{lm\_caracteres} y la conserva sin modificar como \codigo{<UNK>}. Nunca altera tokens \codigo{IP},
 \codigo{CIDR}, \codigo{NUM}, \codigo{RANGO} ni \codigo{IFAZ}. Sus pruebas unitarias están en
 \codigo{tests/test\_ngramas.py} y \codigo{tests/test\_corrector.py} (incluyendo verificación de recuperación
-$\ge 90\,\%$ a 1 edición y falsos positivos $\le 2\,\%$ sobre \codigo{dev.jsonl}).
+$\ge 90$\,\% a 1 edición y falsos positivos $\le 2$\,\% sobre \codigo{dev.jsonl}).
+\end{sloppypar}
 
 \paragraph{Clasificadores y HMM (rol 4).} \pendiente{rol 4: \codigo{NaiveBayes}, \codigo{RegresionLogistica}
 y \codigo{HMM}: hiperparámetros, persistencia JSON, firmas de palabras desconocidas, \codigo{etiquetas\_unk},

@@ -215,7 +215,7 @@ funcion VITERBI(w[0..n-1], restricciones):
 Complejidad: $O(n\,T^2)$ con $T$ etiquetas. Una palabra no vista se emite por su firma
 (\codigo{<UNK-DIG>}, \codigo{<UNK-sufijo>} o \codigo{<UNK>}).
 
-\paragraph{Corrector de canal ruidoso (rol 3).} Resumen de \codigo{Corrector.corregir} (\codigo{src/ordenred/corrector.py};
+\paragraph{Corrector de canal ruidoso (rol 3).} Resumen de \codigo{Corrector.corregir} (\codigo{src/\allowbreak ordenred/\allowbreak corrector.py};
 \aima~§24.1.2--24.1.4). Para cada palabra fuera del vocabulario se evalúa la ventana local de Markov en el
 modelo de palabras y el costo mínimo de edición por canal ruidoso.
 \begin{lstlisting}
