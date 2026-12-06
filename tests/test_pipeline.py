@@ -136,18 +136,27 @@ class TestAdvertencias(ConModelos):
 
 
 class TestDegradacion(ConModelos):
-    """Lo que pasa mientras los otros roles no mezclan su código."""
+    """Comportamiento de degradación cuando alguna etapa falla o falta un archivo."""
 
     def test_estricto_por_omision_propaga_el_stub(self):
         self.assertTrue(CONFIG_POR_OMISION["estricto"])
-        # Gramática (rol 1), semántica (rol 2) y datos (rol 5) ya están en main.
-        # El siguiente stub pendiente es el modelo de n-gramas / corrector (rol 3).
+
+        class CorrectorStub:
+            def corregir(self, _tokens):
+                raise NotImplementedError("Rol 3 · Corrector.corregir")
+
         with self.assertRaises(NotImplementedError) as ctx:
-            Pipeline().traducir("bloquea ssh")
+            self.pipeline(componentes={"corrector": CorrectorStub()}, usar_corrector=True).traducir("bloquea ssh")
         self.assertIn("Rol 3", str(ctx.exception))
 
     def test_no_estricto_anota_la_etapa_pendiente(self):
-        r = Pipeline({"estricto": False}).traducir("bloquea ssh")
+        class CorrectorStub:
+            def corregir(self, _tokens):
+                raise NotImplementedError("Rol 3 · Corrector.corregir")
+
+        r = self.pipeline(componentes={"corrector": CorrectorStub()}, usar_corrector=True, estricto=False).traducir(
+            "bloquea ssh"
+        )
         self.assertEqual([t.texto for t in r.tokens], ["bloquea", "ssh"])
         self.assertTrue(any("rol 3" in a for a in r.advertencias))
 
@@ -173,8 +182,13 @@ class TestDegradacion(ConModelos):
         self.assertTrue(any("rol 2" in a for a in r.advertencias))
 
     def test_corrector_pendiente_no_detiene_el_pipeline(self):
-        # El corrector real (rol 3) aún lanza NotImplementedError al entrenar los n-gramas.
-        r = self.pipeline(usar_corrector=True, estricto=False).traducir("bloquea ssh")
+        class CorrectorStub:
+            def corregir(self, _tokens):
+                raise NotImplementedError("Rol 3 · Corrector.corregir")
+
+        r = self.pipeline(componentes={"corrector": CorrectorStub()}, usar_corrector=True, estricto=False).traducir(
+            "bloquea ssh"
+        )
         self.assertTrue(any("corregir" in a and "rol 3" in a for a in r.advertencias))
         self.assertEqual(r.iptables, ["iptables -A INPUT -p tcp --dport 22 -j DROP"])
 

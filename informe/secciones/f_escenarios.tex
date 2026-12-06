@@ -77,22 +77,55 @@ etapa en que fallan.}
 \paragraph{Hipótesis.} (H2a) Sin corrector, la exactitud cae rápido con la tasa de ruido: basta una
 palabra clave dañada («bloqea») para que la orden quede sin análisis. (H2b) El corrector de canal
 ruidoso recupera la mayor parte con ruido bajo (5--10\,\%) y pierde ventaja al 20\,\%, cuando varias
-ediciones por palabra alejan el error de la palabra correcta. (H2c) En perplejidad,
+ediciones por palabra alejan el error de la palabra correcta. (H2c) En perplejidad sobre \codigo{test},
 interpolación $\le$ \emph{backoff} $<$ Laplace: el suavizado de Laplace reserva demasiada masa para los
-trigramas no vistos. (H2d) En \codigo{humano} la brecha entre suavizados crece.
+trigramas no vistos.
 
 \paragraph{Configuración.} Ruido de 0, 5, 10, 15 y 20\,\% de los caracteres de cada orden de
-\codigo{test} (sustitución, omisión o transposición; la semilla decide dónde y cuál). Trigramas de
-palabras; los pesos de la interpolación se eligen en \codigo{dev}.
+\codigo{test} (sustitución, omisión, inserción o transposición; la semilla decide dónde y cuál). Trigramas de
+palabras ($n = 3$); los pesos de la interpolación se eligen en \codigo{dev} ($\lambda = (0{,}01;\,0{,}19;\,0{,}80)$).
 
 \figura[\linewidth]{e2_ruido}{E2: exactitud de la regla exacta y de la intención frente a la tasa de
 ruido, con y sin corrector. Las bandas son intervalos $t$ del 95\,\% sobre cinco semillas.}{fig:e2-ruido}
-\figura{e2_perplejidad}{E2: perplejidad de los trigramas con cada suavizado en \codigo{test} y
-\codigo{humano} (menor es mejor).}{fig:e2-perplejidad}
+\figura{e2_perplejidad}{E2: perplejidad de los trigramas con cada suavizado en \codigo{test}
+(menor es mejor).}{fig:e2-perplejidad}
 
-\paragraph{Resultados y análisis.} \pendiente{Con el rol 3: cifras de las figuras~\ref{fig:e2-ruido}
-y~\ref{fig:e2-perplejidad}; a partir de qué tasa deja de ayudar el corrector y por qué; relación entre
-la perplejidad y la calidad de la corrección.}
+\paragraph{Resultados y análisis.} La tabla~\ref{tab:e2-resumen} y las figuras~\ref{fig:e2-ruido}
+y~\ref{fig:e2-perplejidad} muestran los resultados sobre las 750 órdenes de \codigo{test.jsonl} con cinco
+semillas (0--4). Sin ruido ($0\,\%$), el corrector no introduce falsos positivos: ambos modos obtienen
+$99{,}5\,\%$ en intención y $100{,}0\,\%$ en regla exacta. Con ruido tipográfico se confirman H2a y H2b:
+sin corrector, la exactitud de la regla se desploma a $45{,}5\,\%$ con apenas $5\,\%$ de ruido y a $4{,}6\,\%$
+con $20\,\%$, porque una sola palabra clave alterada deja la orden fuera de la gramática. Con el corrector de
+canal ruidoso, la regla exacta se mantiene en $97{,}4\,\%$ ($5\,\%$), $91{,}3\,\%$ ($10\,\%$), $81{,}3\,\%$
+($15\,\%$) y $69{,}7\,\%$ ($20\,\%$), mientras la intención permanece en $98{,}9\,\%$, $95{,}1\,\%$, $89{,}1\,\%$
+y $80{,}9\,\%$ respectivamente. La caída a partir del $15\text{--}20\,\%$ de ruido se debe a palabras que acumulan
+más de dos ediciones (fuera del radio $d_{\text{DL}} \le 2$) o a errores simultáneos en palabras adyacentes que
+degradan el contexto del modelo de trigramas.
+
+En perplejidad sobre \codigo{test}, Laplace obtiene $13{,}05$, mientras que \emph{backoff} ($5{,}93$) e
+interpolación lineal ($6{,}06$) reducen la perplejidad a menos de la mitad (H2c respecto a Laplace). El
+\emph{backoff} normalizado logra una ligera ventaja frente a la interpolación porque sobre un corpus cerrado de
+vocabulario ($|V|=137$) la mayoría de los trigramas aparecen en \codigo{train}, y el descuento absoluto conserva
+casi toda su masa sin mezclar forzosamente $19\,\%$ de bigrama y $1\,\%$ de unigrama en contextos muy frecuentes.
+
+\begin{table}[htbp]\centering\small
+\caption{E2: exactitud media [IC 95\,\%] por tasa de ruido y perplejidad de trigramas en \codigo{test}.}\label{tab:e2-resumen}
+\begin{tabularx}{\linewidth}{@{}c c c c | l c@{}}
+\toprule
+Ruido & Corrector & Exactitud intención & Exactitud regla & Suavizado ($n=3$) & Perplejidad en \codigo{test} \\
+\midrule
+0\,\%  & sí / no & $0{,}995$ [$0{,}995,\,0{,}995$] & $1{,}000$ [$1{,}000,\,1{,}000$] & Laplace & $13{,}05$ \\
+5\,\%  & sí & $0{,}989$ [$0{,}986,\,0{,}991$] & $0{,}974$ [$0{,}971,\,0{,}978$] & \emph{Backoff} & $5{,}93$ \\
+5\,\%  & no & $0{,}497$ [$0{,}481,\,0{,}512$] & $0{,}455$ [$0{,}448,\,0{,}461$] & Interpolación & $6{,}06$ \\
+10\,\% & sí & $0{,}951$ [$0{,}944,\,0{,}959$] & $0{,}913$ [$0{,}899,\,0{,}926$] & & \\
+10\,\% & no & $0{,}258$ [$0{,}241,\,0{,}275$] & $0{,}198$ [$0{,}180,\,0{,}217$] & & \\
+15\,\% & sí & $0{,}891$ [$0{,}879,\,0{,}904$] & $0{,}813$ [$0{,}801,\,0{,}824$] & & \\
+15\,\% & no & $0{,}168$ [$0{,}153,\,0{,}183$] & $0{,}093$ [$0{,}085,\,0{,}100$] & & \\
+20\,\% & sí & $0{,}809$ [$0{,}785,\,0{,}834$] & $0{,}697$ [$0{,}670,\,0{,}725$] & & \\
+20\,\% & no & $0{,}127$ [$0{,}110,\,0{,}145$] & $0{,}046$ [$0{,}036,\,0{,}056$] & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 % -------------------------------------------------------------------------------------------------
 \subsection{E3: ambigüedad estructural}\label{sec:e3}

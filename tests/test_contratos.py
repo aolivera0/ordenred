@@ -1,4 +1,4 @@
-"""Pruebas de los contratos del esqueleto (C1–C8) y de los fixtures. Dueño: rol 1.
+"""Pruebas de los contratos del esqueleto (C1-C8) y de los fixtures. Dueño: rol 1.
 
 Cuando un rol implemente su módulo, debe QUITAR su entrada de PENDIENTES; esta prueba
 fallará a propósito si un método ya implementado sigue listado, para que la lista no envejezca.
@@ -29,11 +29,7 @@ LM = ngramas.ModeloNGramas(2)
 # (nombre, función que llama al stub)
 PENDIENTES = [
     # --- ROL 5: tokenizar implementado ---
-    ("ModeloNGramas.entrenar (rol 3)", lambda: LM.entrenar([["a"]])),
-    ("ModeloNGramas.ajustar_lambdas (rol 3)", lambda: LM.ajustar_lambdas([["a"]])),
-    ("ModeloNGramas.logprob (rol 3)", lambda: LM.logprob(["a"])),
-    ("ModeloNGramas.perplejidad (rol 3)", lambda: LM.perplejidad([["a"]])),
-    ("Corrector.corregir (rol 3)", lambda: corrector.Corrector(set(), LM, LM).corregir([])),
+    # --- ROL 3: ModeloNGramas y Corrector implementados por Juan Sebastián Umaña ---
     # --- ROL 1: IMPLEMENTADO CON ÉXITO POR SERGIO SIABATTO (CONTRATOS EN VERDE) ---
     # ("PCFG.desde_archivo (rol 1)", lambda: pcfg.PCFG.desde_archivo(str(FIXTURES / "mini.pcfg"))),
     # ("PCFG.estimar_desde_treebank (rol 1)", lambda: pcfg.PCFG().estimar_desde_treebank([])),

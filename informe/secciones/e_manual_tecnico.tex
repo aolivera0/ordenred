@@ -110,7 +110,7 @@ se lee de \codigo{modelos/pcfg.pcfg} si existe y \codigo{usar\_pcfg\_aprendida} 
 tabla de \codigo{ruta\_objetos}. El corrector lo arma \codigo{entrenamiento.construir\_corrector}: vocabulario
 con las palabras de \codigo{train} y del léxico de la gramática, un modelo de n-gramas sobre los terminales
 de cada orden y otro de caracteres sobre cada palabra, con los $\lambda$ ajustados en \codigo{dev} si el
-suavizado es por interpolación. \pendiente{rol 3: confirmar qué secuencias debe recibir el modelo de caracteres.}
+suavizado es por interpolación. En efecto, \codigo{construir\_corrector} entrega al modelo de caracteres la lista de secuencias \codigo{[list(t.forma) for t in tokens if t.tipo == \dq{}PALABRA\dq{}]}, una secuencia de caracteres por cada palabra observada en \codigo{train} (y análogamente en \codigo{dev}).
 
 \paragraph{Presentación y GUI.} \codigo{presentacion.py} no importa tkinter: dibuja el árbol en ASCII
 (\codigo{arbol\_ascii}), calcula la disposición del árbol en capas para el Canvas (\codigo{disponer\_arbol}:
@@ -184,8 +184,30 @@ de forma estratificada por intención en 70\,\%/15\,\%/15\,\%. Sus pruebas unita
 en \codigo{tests/test\_tokenizador.py}, \codigo{tests/test\_ruido.py}, \codigo{tests/test\_generador\_corpus.py}
 y \codigo{tests/test\_integracion.py} (30 órdenes de punta a punta cubriendo las 7 acciones y coordinación).
 
-\paragraph{N-gramas y corrector (rol 3).} \pendiente{rol 3: API de \codigo{ModeloNGramas} y \codigo{Corrector},
-suavizados, ajuste de $\lambda$, modelo de errores, pruebas.}
+\paragraph{N-gramas y corrector (rol 3).}
+El módulo \codigo{ngramas.py} (M2a, contrato C6) implementa \codigo{ModeloNGramas(n, suavizado=\dq{}laplace\dq{},
+unidad=\dq{}palabra\dq{}, umbral\_unk=1, descuento=0.5)}, compatible con \codigo{n >= 1}, \codigo{unidad} en
+\{\codigo{\dq{}palabra\dq{}}, \codigo{\dq{}caracter\dq{}}\} y tres esquemas de suavizado: \codigo{\dq{}laplace\dq{}} (sumar~1
+sobre el vocabulario predecible $V$, que incluye \codigo{</s>} y \codigo{<UNK>}), \codigo{\dq{}backoff\dq{}}
+(retroceso normalizado estilo Katz con descuento absoluto $d=0{,}5$ y caché de factores $\alpha(h)$), e
+\codigo{\dq{}interpolacion\dq{}} (mezcla lineal de órdenes $1\dots n$ con vector \codigo{lambdas} ajustado en
+\codigo{dev}). El método \codigo{entrenar(secuencias)} delimita cada secuencia con $n-1$ marcas \codigo{<s>} y
+una marca \codigo{</s>}, y mapea a \codigo{<UNK>} los tokens con frecuencia menor que \codigo{umbral\_unk}.
+\codigo{ajustar\_lambdas(dev)} precalcula una matriz NumPy $(M_{\text{dev}}, n)$ con las probabilidades de cada
+orden y busca por rejilla en dos etapas (paso $0{,}05$ sobre el símplex seguido de refinamiento $0{,}01$ para
+$n \le 3$, exigiendo $\lambda_1 > 0$) los pesos que maximizan la log-verosimilitud en \codigo{dev}.
+\codigo{logprob(secuencia)} y \codigo{perplejidad(secuencias)} operan en logaritmo natural.
+
+El módulo \codigo{corrector.py} (M2b, contrato C6) expone \codigo{distancia\_damerau\_levenshtein(origen, destino)},
+\codigo{logprob\_edicion(escrito, candidato)} y la clase \codigo{Corrector(vocabulario, lm\_palabras,
+lm\_caracteres)}. Indexa el vocabulario por longitud para filtrar rápidamente candidatos a distancia
+Damerau-Levenshtein $\le 2$, puntúa el canal ruidoso $\log\prob(x \mid w)$ por tipo de operación (diferenciando
+vecinos del teclado QWERTY español) y combina con la ventana local $\log\prob(w \mid \text{contexto})$ de
+\codigo{lm\_palabras} (desempatando con \codigo{lm\_caracteres}). Si no existen candidatos, evalúa la palabra
+con \codigo{lm\_caracteres} y la conserva sin modificar como \codigo{<UNK>}. Nunca altera tokens \codigo{IP},
+\codigo{CIDR}, \codigo{NUM}, \codigo{RANGO} ni \codigo{IFAZ}. Sus pruebas unitarias están en
+\codigo{tests/test\_ngramas.py} y \codigo{tests/test\_corrector.py} (incluyendo verificación de recuperación
+$\ge 90\,\%$ a 1 edición y falsos positivos $\le 2\,\%$ sobre \codigo{dev.jsonl}).
 
 \paragraph{Clasificadores y HMM (rol 4).} \pendiente{rol 4: \codigo{NaiveBayes}, \codigo{RegresionLogistica}
 y \codigo{HMM}: hiperparámetros, persistencia JSON, firmas de palabras desconocidas, \codigo{etiquetas\_unk},
