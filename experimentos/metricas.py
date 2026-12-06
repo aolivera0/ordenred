@@ -1,7 +1,7 @@
 """Métricas de punta a punta: compara un `Resultado` del pipeline (C7) con un registro de oro (C5). Dueño: rol 7.
 
 Las usa E1 y sirven para E2 y E3. Cada comparación devuelve True/False, o None cuando el registro no trae
-oro para ese nivel (p. ej. una orden humana fuera de la cobertura de la gramática no tiene árbol).
+oro para ese nivel (p. ej. un registro sin árbol).
 
 Niveles (de menos a más exigente):
 - intencion: la clase del clasificador coincide con `intencion`.

@@ -360,7 +360,7 @@ def retener_vocabulario(
 
 
 def _con_etiquetas(registros: list[dict]) -> list[dict]:
-    """Registros con `etiquetas` (los humanos fuera de cobertura las tienen en null y se descartan)."""
+    """Registros con `etiquetas` (se descartan los que las traen en null)."""
     return [r for r in registros if r.get("etiquetas") is not None]
 
 
@@ -428,7 +428,7 @@ def etiqueta_base_firma(hmm: HMM, palabra: str, respaldo: str) -> str:
 def exactitud_hmm(hmm: HMM, evaluacion: list[dict], modo: str, retenidas=frozenset()) -> dict:
     """Exactitud de Viterbi por palabra: global, en conocidas, en desconocidas y en retenidas, y dos bases.
 
-    - Se descartan los registros con `etiquetas` null (humanos fuera de cobertura).
+    - Se descartan los registros con `etiquetas` null.
     - Cada oración se decodifica **completa** con `hmm.viterbi` (el contexto ayuda a la desconocida).
     - Desconocida = `not hmm.es_conocida(w)`: palabra nunca vista o rara en el entrenamiento (el HMM
       entrena las raras como su firma), o un terminal especial que no se vio nunca. Mezcla varios casos;

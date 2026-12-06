@@ -156,7 +156,7 @@ class TestExactitudHMM(unittest.TestCase):
         evaluacion = [
             registro("e1", ["el", "bloquea", "ftp"], ["D", "V", "N"]),
             registro("e2", ["el", "bloquea", "lista"], ["D", "V", "N"]),
-            {**registro("e3", ["bloquea", "eso"], None), "fuente": "humano"},  # fuera de cobertura: se descarta
+            registro("e3", ["bloquea", "eso"], None),  # sin etiquetas: se descarta
         ]
         # Viterbi a mano para «lista» (<UNK-a>) tras V, con α = 1, C(D)=6, C(N)=3, C(V)=3, T=3,
         # |V′| = 5 (el, bloquea, ssh, <UNK-a>, <UNK>):

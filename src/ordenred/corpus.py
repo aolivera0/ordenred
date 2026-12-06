@@ -13,7 +13,7 @@ from .semantica import ACCIONES, FormaLogica
 
 OBLIGATORIOS = ("id", "orden", "intencion", "tokens", "etiquetas", "arbol",
                 "formas_logicas", "iptables", "acl", "ambigua", "fuente")
-FUENTES = ("sintetico", "humano")
+FUENTES = ("sintetico",)
 
 
 def cargar_jsonl(ruta: str | Path) -> list[dict]:
@@ -28,10 +28,7 @@ def guardar_jsonl(registros: list[dict], ruta: str | Path) -> None:
 
 
 def validar_registro(r: dict) -> list[str]:
-    """Lista de errores del registro (vacía si cumple C5).
-
-    En registros humanos fuera de la cobertura de la gramática, `arbol` y `etiquetas` pueden ser null.
-    """
+    """Lista de errores del registro (vacía si cumple C5)."""
     errores = [f"falta el campo {c!r}" for c in OBLIGATORIOS if c not in r]
     if errores:
         return errores
@@ -49,10 +46,9 @@ def validar_registro(r: dict) -> list[str]:
         if not isinstance(r[campo], list) or not all(isinstance(x, str) for x in r[campo]):
             errores.append(f"{campo} debe ser una lista de cadenas")
 
-    sin_arbol = r["arbol"] is None or r["etiquetas"] is None
-    if sin_arbol and r["fuente"] != "humano":
-        errores.append("solo los registros humanos pueden tener arbol/etiquetas en null")
-    if not sin_arbol:
+    if r["arbol"] is None or r["etiquetas"] is None:
+        errores.append("arbol y etiquetas no pueden ser null")
+    else:
         if len(r["etiquetas"]) != len(r["tokens"]):
             errores.append("etiquetas y tokens tienen longitudes distintas")
         try:

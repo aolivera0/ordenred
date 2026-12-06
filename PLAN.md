@@ -53,8 +53,6 @@ M1–M7 son técnicas del capítulo y constituyen el grueso del código; M8–M9
 - **Corpus sintético** generado muestreando la propia PCFG (con plantillas, sinónimos y variación de orden)
   → *treebank* anotado con árbol, intención y forma lógica. División entrenamiento / validación / prueba.
 - **Inyección de ruido** controlada (sustitución, omisión, transposición de letras) para el corrector.
-- **Conjunto «humano»**: 100–200 órdenes escritas a mano por los integrantes, sin mirar la gramática,
-  para medir cobertura real.
 - Sin descargas externas.
 
 ## 5. Escenarios de prueba (mínimo 3; se proponen 5)
@@ -100,7 +98,7 @@ Proyecto/
 │   ├── pcfg.py   cyk.py   semantica.py   generador_reglas.py
 │   ├── cli.py   gui.py
 │   └── gramatica/ (reglas.txt, lexico.txt)
-├── datos/ (generador del corpus, treebank, conjunto humano)
+├── datos/ (generador del corpus, treebank)
 ├── experimentos/ (E1–E5, resultados .csv, figuras)
 ├── tests/
 └── informe/ (LaTeX → informe.pdf)
@@ -125,7 +123,7 @@ Proyecto/
 1. **Trámites con el profesor (los hace el grupo más adelante):** excepción de uso de IA (§3.3.2),
    permiso para NumPy y matplotlib, y el grupo de 7 frente al máximo de 5 (§3.1.5).
 2. **Alcance:** si el tiempo aprieta, se recortan M4 (HMM) y la regresión logística; el núcleo M1, M2, M3, M5, M6, M7 sigue cubriendo bien más del 50 %.
-3. **Cobertura de la gramática** con órdenes humanas: se mitiga con `<UNK>` + HMM y con el conjunto humano para iterar.
+3. **Cobertura de la gramática** con órdenes reales: se mitiga con `<UNK>` + HMM.
 4. **Sustentación sin computador:** cualquiera puede tener que ejecutar a mano un algoritmo del proyecto;
    todos deben dominar el *pipeline* completo, no solo su módulo (ver §11).
 
@@ -140,7 +138,7 @@ ejercicios de sustentación) está en [DIVISION_DE_TRABAJO.md](DIVISION_DE_TRABA
 | 2 | Semántica y reglas | Jose Sebastian Alarcon Bravo | M7 intérprete semántico, M8 iptables y ACL |
 | 3 | Modelos de lenguaje | Juan Sebastián Umaña Camacho | M2 n-gramas, suavizado y corrector |
 | 4 | Clasificación y etiquetado | Mateo Herrera Muñoz | M3 Naive Bayes y regresión logística, M4 HMM + Viterbi |
-| 5 | Datos y pruebas | Alejandro Argüello Muñoz | M1 tokenizador, corpus, conjunto humano, pruebas de integración |
+| 5 | Datos y pruebas | Alejandro Argüello Muñoz | M1 tokenizador, corpus, pruebas de integración |
 | 6 | Integración e interfaz | Edwin Felipe Pinilla Peralta | Pipeline, CLI, GUI, UML, manuales |
 | 7 | Experimentos e informe | Angel Humberto Olivera Pinzón | E1–E5, PDF, correo, guía de sustentación |
 

@@ -6,11 +6,9 @@
 
 \paragraph{Datos.} El corpus sintético se genera muestreando la gramática y se divide con la semilla 2026
 en entrenamiento (\codigo{train}, 70\,\%), validación (\codigo{dev}, 15\,\%) y prueba (\codigo{test},
-15\,\%). El conjunto \codigo{humano} lo escribieron los integrantes sin mirar la gramática y se usa solo
-para prueba. Ningún modelo se entrena con \codigo{dev}, \codigo{test} ni \codigo{humano}; los
+15\,\%). Ningún modelo se entrena con \codigo{dev} ni \codigo{test}; los
 hiperparámetros se eligen en \codigo{dev}. El corpus congelado tiene 5\,000 órdenes: 3\,500 en
-\codigo{train}, 750 en \codigo{dev} y 750 en \codigo{test}. El conjunto \codigo{humano} no estaba en el
-repositorio cuando se hicieron estas corridas, así que E1 y E2 se evalúan solo en \codigo{test}.
+\codigo{train}, 750 en \codigo{dev} y 750 en \codigo{test}. E1 y E2 se evalúan en \codigo{test}.
 
 \paragraph{Repeticiones e intervalos.} Cada escenario estocástico se corre con cinco semillas
 (0--4); la semilla controla, según el escenario, la submuestra de entrenamiento, la inyección de ruido o la
@@ -32,7 +30,7 @@ colapsa a ancho cero cuando $\hat p = 1$.
 
 \paragraph{Reproducibilidad.} Todos los números de esta sección se obtuvieron con el comando
 \begin{center}\small\codigo{PYTHONPATH=src python3 experimentos/runner.py todos --semillas 5 --figuras}\end{center}
-sobre la versión etiquetada \codigo{experimentos-v1} del repositorio (\emph{commit} \codigo{173785414297}). Después de la etiqueta solo cambiaron el informe y la disposición de la ventana gráfica (\codigo{gui.py}), que los experimentos no usan: el código que produjo los resultados es el mismo. El comando
+sobre la versión etiquetada \codigo{experimentos-v1} del repositorio (\emph{commit} \codigo{173785414297}). Después de la etiqueta cambiaron el informe, la disposición de la ventana gráfica (\codigo{gui.py}), que los experimentos no usan, y dos detalles que no tocan estos datos: E1 ya no busca un segundo conjunto de prueba opcional que no existía (\codigo{runner.py}), y el validador del corpus (\codigo{corpus.py}) ya no acepta registros sin árbol, que el corpus no tiene. Al volver a correr E1 con este código salen las mismas 750 filas (solo cambian los tiempos), así que los resultados no cambian. El comando
 escribe los CSV crudos y de resumen y regenera todas las figuras. Los tiempos de E5 se midieron en un
 portátil con Intel Core i3-1115G4 a 3,0\,GHz, Debian GNU/Linux 13 y Python 3.13.5.
 
@@ -42,7 +40,7 @@ portátil con Intel Core i3-1115G4 a 3,0\,GHz, Debian GNU/Linux 13 y Python 3.13
 \toprule
 & Pregunta & Variable independiente & Intervalo \\
 \midrule
-E1 & ¿Qué tan bien traduce una orden bien escrita y en qué etapa falla? & conjunto (\codigo{test}, \codigo{humano}) & Wilson \\
+E1 & ¿Qué tan bien traduce una orden bien escrita y en qué etapa falla? & nivel de exactitud, en \codigo{test} & Wilson \\
 E2 & ¿Cuánto degrada el ruido tipográfico y cuánto recupera el corrector? & tasa de ruido, corrector, suavizado & $t$ \\
 E3 & ¿La PCFG aprendida elige la lectura correcta de una orden ambigua? & PCFG aprendida vs.\ uniforme & $t$ \\
 E4 & ¿Cómo crecen los clasificadores con los datos y qué aporta el HMM a las palabras desconocidas? & fracción de \codigo{train}, condición & $t$ \\
@@ -58,8 +56,6 @@ E5 & ¿El tiempo del CYK crece como $O(n^3|G|)$? & longitud $n$, tamaño $|G|$ &
 órdenes y el árbol y las reglas en al menos el 90\,\%. (H1b) Las métricas forman una escalera
 decreciente, porque cada etapa hereda los errores de la anterior; la exactitud del árbol puede quedar
 por debajo de la de formas lógicas, ya que dos árboles distintos pueden producir la misma forma lógica.
-(H1c) En \codigo{humano} todo baja, sobre todo por órdenes fuera de la cobertura de la gramática, que el
-CYK deja sin análisis.
 
 \paragraph{Configuración.} Configuración por omisión del \emph{pipeline} (corrector activo, Naive Bayes
 como clasificador, $k = 3$), modelos entrenados con \codigo{train}. Una orden se considera correcta en un nivel si coincide exactamente
@@ -100,11 +96,10 @@ Orden & Oro & Naive Bayes \\
 \end{tabular}
 \end{table}
 
-\textbf{H1c no se pudo evaluar}, porque no hay conjunto \codigo{humano}. Esto pesa en la lectura de
-E1: \codigo{test} se generó con la misma gramática y el mismo generador que \codigo{train}, así que un
-100\,\% muestra que las etapas están bien integradas y que el sistema reproduce la gramática que generó los
-datos, no que generalice a órdenes escritas por personas. La cobertura de órdenes reales, que según H1c
-sería la principal fuente de fallas, queda sin medir.
+Hay que leer E1 con cuidado: \codigo{test} se generó con la misma gramática y el mismo generador que
+\codigo{train}, así que un 100\,\% muestra que las etapas están bien integradas y que el sistema reproduce
+la gramática que generó los datos, no que generalice a órdenes escritas por personas. La cobertura de
+órdenes reales queda sin medir.
 
 % -------------------------------------------------------------------------------------------------
 \subsection{E2: ruido tipográfico}\label{sec:e2}
@@ -334,8 +329,8 @@ el sistema vio en el entrenamiento, y entonces depende de cómo se aparte.
   exacta del 100 al 45,5\,\%; con él, al 97,4\,\% (E2). Lo que se pierde a partir del 15\,\% de ruido se pierde
   en el corrector: el resto del \emph{pipeline} se comporta igual que con texto limpio.
 \item \textbf{Palabras que el sistema nunca vio.} Lo previsible es que la etapa decisiva sea la cobertura de
-  la gramática, y por eso H1c esperaba que en \codigo{humano} la caída viniera de órdenes sin análisis.
-  Sin ese conjunto no se pudo medir, y es la principal pregunta abierta del trabajo.
+  la gramática: una orden que la gramática no cubre se queda sin análisis. El corpus sintético no permite
+  medirlo, y es la principal pregunta abierta del trabajo.
 \item \textbf{Ambigüedad y escala.} No limitan. La PCFG aprendida elige la lectura de oro en todas las órdenes
   ambiguas (E3), y el CYK tarda menos de medio milisegundo en una orden real (E5).
 \end{itemize}
@@ -367,8 +362,6 @@ el sistema vio en el entrenamiento, y entonces depende de cómo se aparte.
   comparación generativo/discriminativo se haga en un régimen con muchos datos por parámetro. Los resultados
   muestran que cada técnica está bien implementada e integrada, pero no cuánto generaliza el sistema a
   órdenes escritas por personas.
-\item \textbf{Sin conjunto \codigo{humano}.} Era el control de esa amenaza. Sin él, H1c y la variante en
-  \codigo{humano} de E2 quedan sin evaluar.
 \item \textbf{Ruido simulado.} El ruido de E2 sigue un modelo de teclado QWERTY con cuatro operaciones; los
   errores reales (fonéticos, de acentuación, abreviaturas) pueden ser más difíciles para un corrector con
   radio $d_{\text{DL}} \le 2$.

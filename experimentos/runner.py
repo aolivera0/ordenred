@@ -92,13 +92,10 @@ def _relativa(ruta: Path) -> str:
 def _conjuntos_e1(opciones: dict) -> dict[str, Path]:
     if opciones.get("fixtures"):
         return {"fixtures": FIXTURE_CORPUS}
-    test, humano = DATOS / "test.jsonl", DATOS / "humano.jsonl"
+    test = DATOS / "test.jsonl"
     if not test.is_file():
         raise EscenarioPendiente(f"faltan los datos del rol 5: {_relativa(test)}")
-    if not humano.is_file():  # opcional: sin él, E1 mide solo test (H1c queda sin evaluar)
-        print(f"  aviso: no existe {_relativa(humano)}; E1 se corre solo con test", file=sys.stderr)
-        return {"test": test}
-    return {"test": test, "humano": humano}
+    return {"test": test}
 
 
 def correr_e1(semilla: int, opciones: dict) -> list[dict]:
