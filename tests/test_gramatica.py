@@ -30,7 +30,7 @@ ORDENES = {
     "LISTAR": ["lista las reglas", "muestra las reglas de la cadena input"],
 }
 
-# Ambigüedades buscadas a propósito (DIVISION_DE_TRABAJO.md §2) para E3
+# Ambigüedades buscadas a propósito para E3
 AMBIGUAS = {
     "coordinación": "permite http y ssh desde la red de invitados",
     "adjunción": "bloquea el acceso al servidor de la red de invitados",

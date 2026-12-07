@@ -4,8 +4,8 @@ Traductor probabilístico de órdenes en español a reglas de firewall (iptables
 Proyecto de curso de *Modelos Estocásticos y Simulación en Computación y Comunicaciones* (UNAL),
 basado en el capítulo 24 (*Natural Language Processing*) de Russell y Norvig, AIMA 4.ª ed. global.
 
-- Plan general: [PLAN.md](PLAN.md)
-- Roles, contratos entre módulos y cronograma: [DIVISION_DE_TRABAJO.md](DIVISION_DE_TRABAJO.md)
+- Informe: fuentes en [informe/](informe/); el PDF de la entrega es `OrdenRed_informe.pdf`. El diseño y los
+  contratos entre módulos están en su sección 3, y los roles en «Integrantes y aportes».
 
 ## Requisitos
 
@@ -128,4 +128,4 @@ Los diagramas UML están en `diseno/` (`cd diseno && plantuml -tpng *.puml` los 
 ## Reglas
 
 Solo stdlib + NumPy (solo arreglos y aritmética) + matplotlib (solo figuras). Todo algoritmo del capítulo
-se implementa desde cero y cita la sección del libro en su *docstring*. Ver DIVISION_DE_TRABAJO.md §1.
+se implementa desde cero y cita la sección del libro en su *docstring*.

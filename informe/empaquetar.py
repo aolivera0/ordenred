@@ -4,7 +4,7 @@
 
 Incluye todo lo que Git conoce (versionado o nuevo sin ignorar): código, pruebas, datos, gramática,
 experimentos, resultados y figuras, UML, requirements.txt, Dockerfile; excluye lo ignorado (.venv/,
-modelos/, cachés, auxiliares de LaTeX). El PDF va dentro del .zip y además se copia al lado para adjuntarlo.
+modelos/, cachés, auxiliares de LaTeX) y los documentos internos del grupo (EXCLUIR). El PDF va dentro del .zip y además se copia al lado para adjuntarlo.
 """
 from __future__ import annotations
 
@@ -19,7 +19,11 @@ PDF = RAIZ / "informe" / "main.pdf"
 NOMBRE_PDF = "OrdenRed_informe.pdf"
 ZIP = RAIZ / "OrdenRed_entrega.zip"
 PREFIJO = "OrdenRed"
-EXCLUIR = {"informe/ENTREGA.md"}  # trae la tabla de datos personales: no va al profesor
+EXCLUIR = {
+    "informe/ENTREGA.md",      # trae la tabla de datos personales
+    "PLAN.md",                 # plan interno del grupo
+    "DIVISION_DE_TRABAJO.md",  # tareas, cronograma y contratos internos
+}  # documentos del grupo que no van al profesor
 
 
 def archivos() -> list[str]:
