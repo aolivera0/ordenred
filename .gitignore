@@ -15,4 +15,5 @@ informe/*.fls
 informe/*.fdb_latexmk
 informe/main.pdf
 OrdenRed_entrega.zip
+OrdenRed_entrega/
 OrdenRed_informe.pdf
